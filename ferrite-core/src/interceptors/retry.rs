@@ -40,16 +40,19 @@ impl RetryInterceptor {
     }
 
     fn should_retry(&self, error: &FerriteError) -> bool {
-        match error {
-            FerriteError::RequestFailed(e) => {
-                // Network error or timeout
-                self.retry_on_timeout && (e.is_timeout() || e.is_connect())
+        // Use the new is_retryable() method from FerriteError
+        if error.is_retryable() {
+            match error {
+                FerriteError::TimeoutError { .. } | FerriteError::ConnectionError { .. } => {
+                    self.retry_on_timeout
+                }
+                FerriteError::HttpError { status, .. } => {
+                    self.retry_on_5xx && (*status >= 500 && *status < 600 || *status == 429)
+                }
+                _ => false,
             }
-            FerriteError::HttpError { status, .. } => {
-                // 5xx server error
-                self.retry_on_5xx && *status >= 500 && *status < 600
-            }
-            _ => false,
+        } else {
+            false
         }
     }
 }

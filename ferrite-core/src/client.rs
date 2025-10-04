@@ -5,7 +5,8 @@ use reqwest::Method;
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use tracing::{debug, error, info, instrument, trace, warn};
 
 /// Ferrite HTTP client
 #[derive(Clone)]
@@ -33,16 +34,62 @@ impl Ferrite {
     }
 
     /// Execute a request and return deserialized response
+    ///
+    /// # Type Parameters
+    ///
+    /// * `T` - The type to deserialize the response into. Must implement `DeserializeOwned`.
+    ///
+    /// # Arguments
+    ///
+    /// * `request` - The request to execute, built using `RequestBuilder`
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - The HTTP request fails (network error, timeout, etc.)
+    /// - The response status is not 2xx
+    /// - The response body cannot be deserialized into type `T`
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # use ferrite::*;
+    /// # use serde::Deserialize;
+    /// # #[derive(Deserialize)]
+    /// # struct User { name: String }
+    /// # async fn example() -> Result<()> {
+    /// let client = Ferrite::builder()
+    ///     .base_url("https://api.example.com")
+    ///     .build()?;
+    ///
+    /// let request = client.get("/users/1");
+    /// let user: User = client.execute(request).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn execute<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
+        let url = request.build_url()?;
         let text = self.execute_with_interceptors(request).await?;
-        let data = serde_json::from_str::<T>(&text)?;
-        Ok(data)
+
+        serde_json::from_str::<T>(&text).map_err(|e| FerriteError::JsonError {
+            context: format!("deserializing response from {}", url),
+            message: e.to_string(),
+        })
     }
 
     /// Execute request with interceptors
+    #[instrument(skip(self, request), fields(method, url))]
     async fn execute_with_interceptors(&self, request: RequestBuilder) -> Result<String> {
         let url = request.build_url()?;
         let method = request.method().to_string();
+
+        // Log request start
+        info!(
+            method = %method,
+            url = %url,
+            "Starting HTTP request"
+        );
+        let start_time = Instant::now();
 
         // Merge headers
         let mut headers = Vec::new();
@@ -53,32 +100,83 @@ impl Ferrite {
             headers.push((key.clone(), value.clone()));
         }
 
+        // Log request headers if trace level
+        trace!(headers = ?headers, "Request headers");
+
+        // Log request body if trace level
+        if let Some(body) = request.body() {
+            trace!(body_len = body.len(), "Request body");
+        }
+
         // Build interceptor request
         let interceptor_request = crate::interceptor::Request {
             method,
-            url,
+            url: url.clone(),
             headers,
             body: request.body().map(|s| s.to_string()),
         };
 
         // Use interceptor chain
         if !self.interceptors.is_empty() {
+            debug!(
+                interceptor_count = self.interceptors.len(),
+                "Executing request with interceptors"
+            );
             let mut chain = Chain::new(
                 self.interceptors.clone(),
-                interceptor_request,
+                interceptor_request.clone(),
                 self.client.clone(),
             );
-            let response = chain.proceed(chain.request().clone()).await?;
+            let response = chain.proceed(chain.request().clone()).await.map_err(|e| {
+                let duration = start_time.elapsed();
+                error!(
+                    method = %interceptor_request.method,
+                    url = %interceptor_request.url,
+                    duration_ms = duration.as_millis(),
+                    error = %e,
+                    "HTTP request failed"
+                );
+                e
+            })?;
 
+            let duration = start_time.elapsed();
             if response.status >= 200 && response.status < 300 {
+                info!(
+                    method = %interceptor_request.method,
+                    url = %interceptor_request.url,
+                    status = response.status,
+                    duration_ms = duration.as_millis(),
+                    body_size = response.body.len(),
+                    "HTTP request succeeded"
+                );
+                debug!(headers = ?response.headers, "Response headers");
                 Ok(response.body)
             } else {
-                Err(FerriteError::HttpError {
-                    status: response.status,
-                    body: response.body,
-                })
+                // Convert response headers to HashMap
+                let header_map: HashMap<String, String> = response
+                    .headers
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+
+                warn!(
+                    method = %interceptor_request.method,
+                    url = %interceptor_request.url,
+                    status = response.status,
+                    duration_ms = duration.as_millis(),
+                    "HTTP request returned error status"
+                );
+
+                Err(FerriteError::http_error_with_headers(
+                    response.status,
+                    interceptor_request.method.clone(),
+                    interceptor_request.url.clone(),
+                    header_map,
+                    Some(response.body),
+                ))
             }
         } else {
+            debug!("Executing request without interceptors");
             // No interceptors, execute request directly
             let mut req = self
                 .client
@@ -94,14 +192,49 @@ impl Ferrite {
 
             let response = req.send().await?;
             let status = response.status();
-            let text = response.text().await?;
 
+            // Extract response headers
+            let header_map: HashMap<String, String> = response
+                .headers()
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
+                .collect();
+
+            let text = response
+                .text()
+                .await
+                .map_err(|e| FerriteError::BodyReadError {
+                    url: interceptor_request.url.clone(),
+                    message: e.to_string(),
+                })?;
+
+            let duration = start_time.elapsed();
             if !status.is_success() {
-                return Err(FerriteError::HttpError {
-                    status: status.as_u16(),
-                    body: text,
-                });
+                warn!(
+                    method = %interceptor_request.method,
+                    url = %interceptor_request.url,
+                    status = status.as_u16(),
+                    duration_ms = duration.as_millis(),
+                    "HTTP request returned error status"
+                );
+                return Err(FerriteError::http_error_with_headers(
+                    status.as_u16(),
+                    interceptor_request.method.clone(),
+                    interceptor_request.url.clone(),
+                    header_map,
+                    Some(text),
+                ));
             }
+
+            info!(
+                method = %interceptor_request.method,
+                url = %interceptor_request.url,
+                status = status.as_u16(),
+                duration_ms = duration.as_millis(),
+                body_size = text.len(),
+                "HTTP request succeeded"
+            );
+            debug!(headers = ?header_map, "Response headers");
 
             Ok(text)
         }

@@ -48,7 +48,11 @@ impl RequestBuilder {
 
     /// Set JSON request body
     pub fn json_body<T: Serialize>(mut self, body: &T) -> Result<Self> {
-        self.body = Some(serde_json::to_string(body)?);
+        let json_str = serde_json::to_string(body).map_err(|e| FerriteError::JsonError {
+            context: format!("serializing request body for {} {}", self.method, self.path),
+            message: e.to_string(),
+        })?;
+        self.body = Some(json_str);
         self.headers
             .insert("Content-Type".to_string(), "application/json".to_string());
         Ok(self)
@@ -64,10 +68,10 @@ impl RequestBuilder {
             if url.contains(&placeholder) {
                 url = url.replace(&placeholder, value);
             } else {
-                return Err(FerriteError::UrlParseError(format!(
-                    "Path parameter '{}' not found in URL",
-                    key
-                )));
+                return Err(FerriteError::UrlParseError {
+                    url: url.clone(),
+                    message: format!("Path parameter '{}' not found in URL template", key),
+                });
             }
         }
 
@@ -183,8 +187,8 @@ mod tests {
         let result = builder.build_url();
         assert!(result.is_err());
         match result.unwrap_err() {
-            FerriteError::UrlParseError(msg) => {
-                assert!(msg.contains("not found in URL"));
+            FerriteError::UrlParseError { message, .. } => {
+                assert!(message.contains("not found in URL"));
             }
             _ => panic!("Expected UrlParseError"),
         }
