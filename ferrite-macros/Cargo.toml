@@ -1,0 +1,16 @@
+[package]
+name = "ferrite-macros"
+version = "0.3.0"
+edition = "2021"
+description = "Procedural macros for Ferrite HTTP client library"
+license = "MIT"
+keywords = ["http", "macro", "procedural", "ferrite"]
+categories = ["web-programming::http-client"]
+
+[lib]
+proc-macro = true
+
+[dependencies]
+syn = { version = "2.0", features = ["full", "extra-traits"] }
+quote = "1.0"
+proc-macro2 = "1.0"

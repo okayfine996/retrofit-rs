@@ -1,0 +1,25 @@
+[package]
+name = "ferrite"
+version = "0.3.0"
+edition = "2021"
+description = "A type-safe, declarative HTTP client library for Rust with interceptors"
+license = "MIT"
+readme = "../README.md"
+keywords = ["http", "client", "ferrite", "api", "rest"]
+categories = ["web-programming::http-client", "asynchronous"]
+repository = "https://github.com/yourusername/ferrite"
+homepage = "https://github.com/yourusername/ferrite"
+
+[dependencies]
+reqwest = { version = "0.11", features = ["json"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+async-trait = "0.1"
+urlencoding = "2.1"
+base64 = "0.21"
+ferrite-macros = { path = "../ferrite-macros", version = "0.3.0" }
+
+[dev-dependencies]
+tokio-test = "0.4"
