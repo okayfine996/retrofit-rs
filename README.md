@@ -94,27 +94,63 @@ let client = Ferrite::builder()
     .build()?;
 ```
 
-### Declarative API
+### Declarative API with CRUD Operations
 
 ```rust
-#[api("https://api.example.com")]
-trait MyApi {
-    #[get("/users/{id}")]
-    async fn get_user(&self, id: u64) -> Result<User>;
+use ferrite::{api, get, post, put, delete, Body, Path, Query};
 
-    #[post("/users")]
-    async fn create_user(&self, #[body] user: User) -> Result<User>;
+#[derive(Serialize, Deserialize)]
+struct Book {
+    id: u32,
+    title: String,
+    author: String,
 }
+
+#[api("http://localhost:3030")]
+trait BookApi {
+    #[get("/books")]
+    async fn list_books(&self) -> Result<Vec<Book>>;
+
+    #[get("/books/{id}")]
+    async fn get_book(&self, id: Path<u32>) -> Result<Book>;
+
+    #[post("/books")]
+    async fn create_book(&self, book: Body<Book>) -> Result<Book>;
+
+    #[put("/books/{id}")]
+    async fn update_book(&self, id: Path<u32>, book: Body<Book>) -> Result<Book>;
+
+    #[delete("/books/{id}")]
+    async fn delete_book(&self, id: Path<u32>) -> Result<()>;
+}
+
+// Use the API
+let client = ferrite::Ferrite::builder()
+    .base_url("http://localhost:3030")
+    .build()?;
+let api = BookApiClient::with_client(client);
+
+// Create
+let book = api.create_book(Body::new(new_book)).await?;
+
+// Read
+let book = api.get_book(Path::new(1)).await?;
+
+// Update
+let updated = api.update_book(Path::new(1), Body::new(book)).await?;
+
+// Delete
+api.delete_book(Path::new(1)).await?;
 ```
 
 ## 🎯 Run Examples
 
 ```bash
-# GitHub API with type wrappers
-cargo run -p ferrite --example github
+# Complete CRUD example with Book server and Ferrite client
+cargo run -p ferrite-examples --example book_crud
 
-# Timeout configuration
-cargo run -p ferrite --example timeout_config
+# GitHub API with type wrappers
+cargo run -p ferrite-examples --example github
 ```
 
 ## 🔧 Built-in Interceptors

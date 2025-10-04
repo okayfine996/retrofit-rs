@@ -2,6 +2,8 @@ use crate::error::{FerriteError, Result};
 use crate::interceptor::{Chain, Interceptor, Response};
 use async_trait::async_trait;
 use std::time::Duration;
+
+#[cfg(feature = "retry")]
 use tokio::time::sleep;
 
 /// Retry interceptor for automatically retrying failed requests
