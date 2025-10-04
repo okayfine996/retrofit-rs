@@ -1,11 +1,11 @@
 [package]
-name = "ferrite"
+name = "retrofit-rs"
 version = "0.1.0"
 edition = "2021"
-description = "A type-safe, declarative HTTP client library for Rust with interceptors"
+description = "A type-safe, declarative HTTP client library for Rust with interceptors, inspired by Retrofit"
 license = "MIT"
 readme = "../README.md"
-keywords = ["http", "client", "ferrite", "api", "rest"]
+keywords = ["http", "client", "retrofit", "api", "rest"]
 categories = ["web-programming::http-client", "asynchronous"]
 repository = "https://github.com/okayfine996/ferrite"
 homepage = "https://github.com/okayfine996/ferrite"
@@ -18,7 +18,7 @@ thiserror = "1.0"
 async-trait = "0.1"
 urlencoding = "2.1"
 base64 = "0.21"
-ferrite-macros = { path = "../ferrite-macros", version = "0.1.0" }
+retrofit-rs-macros = { path = "../ferrite-macros", version = "0.1.0" }
 tracing = "0.1"
 
 # Optional dependencies for retry interceptor

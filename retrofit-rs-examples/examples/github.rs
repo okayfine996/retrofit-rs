@@ -1,4 +1,4 @@
-use ferrite::{api, get, Path, Query, Result};
+use retrofit_rs::{api, get, Path, Query, Result};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -114,7 +114,7 @@ async fn main() -> Result<()> {
     println!("{}", "=".repeat(60));
 
     // Create client (add User-Agent header as required by GitHub API)
-    let client = ferrite::Ferrite::builder()
+    let client = retrofit_rs::Ferrite::builder()
         .base_url("https://api.github.com")
         .add_header("User-Agent", "Ferrite-Example/1.0")
         .build()?;

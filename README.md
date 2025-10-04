@@ -1,7 +1,7 @@
-# 🔧 Ferrite
+# 🔧 Retrofit-rs
 
-[![Crates.io](https://img.shields.io/crates/v/ferrite.svg)](https://crates.io/crates/ferrite)
-[![Documentation](https://docs.rs/ferrite/badge.svg)](https://docs.rs/ferrite)
+[![Crates.io](https://img.shields.io/crates/v/retrofit-rs.svg)](https://crates.io/crates/retrofit-rs)
+[![Documentation](https://docs.rs/retrofit-rs/badge.svg)](https://docs.rs/retrofit-rs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > A type-safe, declarative HTTP client library for Rust, inspired by Java Retrofit.
@@ -17,11 +17,11 @@
 
 ## 🚀 Quick Start
 
-Add Ferrite to your `Cargo.toml`:
+Add Retrofit-rs to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-ferrite = "0.3"
+retrofit-rs = "0.1"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 ```
@@ -29,7 +29,7 @@ serde = { version = "1", features = ["derive"] }
 Define your API:
 
 ```rust
-use ferrite::{api, get, Result};
+use retrofit_rs::{api, get, Result};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -58,7 +58,7 @@ async fn main() -> Result<()> {
 ### Basic Usage
 
 ```rust
-use ferrite::{Ferrite, Result};
+use retrofit_rs::{Ferrite, Result};
 
 let client = Ferrite::builder()
     .base_url("https://api.example.com")
@@ -85,7 +85,7 @@ let client = Ferrite::builder()
 ### With Interceptors
 
 ```rust
-use ferrite::interceptors::{LoggingInterceptor, AuthInterceptor};
+use retrofit_rs::interceptors::{LoggingInterceptor, AuthInterceptor};
 
 let client = Ferrite::builder()
     .base_url("https://api.example.com")
@@ -97,7 +97,7 @@ let client = Ferrite::builder()
 ### Declarative API with CRUD Operations
 
 ```rust
-use ferrite::{api, get, post, put, delete, Body, Path, Query};
+use retrofit_rs::{api, get, post, put, delete, Body, Path, Query};
 
 #[derive(Serialize, Deserialize)]
 struct Book {
@@ -125,7 +125,7 @@ trait BookApi {
 }
 
 // Use the API
-let client = ferrite::Ferrite::builder()
+let client = retrofit_rs::Ferrite::builder()
     .base_url("http://localhost:3030")
     .build()?;
 let api = BookApiClient::with_client(client);
@@ -146,11 +146,11 @@ api.delete_book(Path::new(1)).await?;
 ## 🎯 Run Examples
 
 ```bash
-# Complete CRUD example with Book server and Ferrite client
-cargo run -p ferrite-examples --example book_crud
+# Complete CRUD example with Book server and Retrofit-rs client
+cargo run -p retrofit-rs-examples --example book_crud
 
 # GitHub API with type wrappers
-cargo run -p ferrite-examples --example github
+cargo run -p retrofit-rs-examples --example github
 ```
 
 ## 🔧 Built-in Interceptors
@@ -158,7 +158,7 @@ cargo run -p ferrite-examples --example github
 ### Logging Interceptor
 
 ```rust
-use ferrite::interceptors::LoggingInterceptor;
+use retrofit_rs::interceptors::LoggingInterceptor;
 
 // Basic logging (method and URL)
 .add_interceptor(LoggingInterceptor::basic())
@@ -173,7 +173,7 @@ use ferrite::interceptors::LoggingInterceptor;
 ### Auth Interceptor
 
 ```rust
-use ferrite::interceptors::AuthInterceptor;
+use retrofit_rs::interceptors::AuthInterceptor;
 
 // Bearer token
 .add_interceptor(AuthInterceptor::bearer("token"))
@@ -188,7 +188,7 @@ use ferrite::interceptors::AuthInterceptor;
 ### Retry Interceptor
 
 ```rust
-use ferrite::interceptors::RetryInterceptor;
+use retrofit_rs::interceptors::RetryInterceptor;
 use std::time::Duration;
 
 .add_interceptor(
@@ -200,30 +200,30 @@ use std::time::Duration;
 ## 🏗️ Architecture
 
 ```
-ferrite/
-├── ferrite           # Core library
-│   ├── Client        # HTTP client
-│   ├── Interceptors  # Middleware system
-│   └── Builder       # Fluent API
+retrofit-rs/
+├── retrofit-rs           # Core library
+│   ├── Client            # HTTP client
+│   ├── Interceptors      # Middleware system
+│   └── Builder           # Fluent API
 │
-└── ferrite-macros    # Procedural macros
-    ├── #[api]        # API definition
-    └── #[get/post]   # HTTP methods
+└── retrofit-rs-macros    # Procedural macros
+    ├── #[api]            # API definition
+    └── #[get/post]       # HTTP methods
 ```
 
 ## 📈 Comparison
 
-| Feature | Java Retrofit | Ferrite |
-|---------|--------------|---------|
+| Feature | Java Retrofit | Retrofit-rs |
+|---------|--------------|-------------|
 | API Style | Annotations | Macros ✨ |
 | Type Safety | Runtime | **Compile-time** ✅ |
 | Async | Callback/RxJava | **async/await** ✅ |
 | Performance | JVM overhead | **Zero-cost** ✅ |
 | Memory Safety | GC | **Ownership** ✅ |
 
-## 🎓 Why "Ferrite"?
+## 🎓 Why "Retrofit-rs"?
 
-**Ferrite** is a form of iron - perfectly complementing Rust's theme while representing the core strength and reliability of this HTTP client library.
+**Retrofit-rs** brings the beloved Retrofit API design pattern to Rust, combining Java's proven declarative HTTP client approach with Rust's compile-time safety and zero-cost abstractions.
 
 ## 🤝 Contributing
 

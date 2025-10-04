@@ -6,7 +6,7 @@
 //!
 //! Run: cargo run -p ferrite --example book_crud
 
-use ferrite::{api, delete, get, post, put, Body, Path, Query};
+use retrofit_rs::{api, delete, get, post, put, Body, Path, Query};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use warp::{Filter, Reply};
 
 // Re-export Result for Ferrite client
-type Result<T> = ferrite::Result<T>;
+type Result<T> = retrofit_rs::Result<T>;
 
 // ============================================================================
 // Data Models
@@ -378,7 +378,7 @@ async fn run_client_demo() -> Result<()> {
     println!("📖 Ferrite Book API Client Demo");
     println!("{}", "=".repeat(70));
 
-    let client = ferrite::Ferrite::builder()
+    let client = retrofit_rs::Ferrite::builder()
         .base_url("http://127.0.0.1:3030")
         .build()?;
     let api = BookApiClient::with_client(client);

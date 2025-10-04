@@ -1,11 +1,11 @@
 [package]
-name = "ferrite-macros"
+name = "retrofit-rs-macros"
 version = "0.1.0"
 edition = "2021"
-description = "Procedural macros for Ferrite HTTP client library"
+description = "Procedural macros for Retrofit-rs HTTP client library"
 license = "MIT"
 readme = "../README.md"
-keywords = ["http", "macro", "procedural", "ferrite"]
+keywords = ["http", "macro", "procedural", "retrofit"]
 categories = ["web-programming::http-client"]
 repository = "https://github.com/okayfine996/ferrite"
 homepage = "https://github.com/okayfine996/ferrite"

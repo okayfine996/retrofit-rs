@@ -1,4 +1,4 @@
-//! # Ferrite
+//! # Retrofit-rs
 //!
 //! A type-safe, declarative HTTP client library for Rust, inspired by Java Retrofit.
 //!
@@ -13,7 +13,7 @@
 //! ## Quick Start
 //!
 //! ```rust,no_run
-//! use ferrite::{api, get, Result};
+//! use retrofit_rs::{api, get, Result};
 //! use serde::Deserialize;
 //!
 //! #[derive(Deserialize)]
@@ -50,7 +50,7 @@ pub use request::RequestBuilder;
 pub use types::{Body, Header, Path, Query};
 
 // 重新导出宏
-pub use ferrite_macros::*;
+pub use retrofit_rs_macros::*;
 
 // 重新导出 async_trait，供宏使用
 pub use async_trait::async_trait;

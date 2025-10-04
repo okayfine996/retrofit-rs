@@ -2,7 +2,7 @@
 members = [
     "ferrite-core",
     "ferrite-macros",
-    "ferrite-examples",
+    "retrofit-rs-examples",
 ]
 resolver = "2"
 

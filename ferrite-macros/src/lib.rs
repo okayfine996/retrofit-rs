@@ -13,7 +13,7 @@ use params::parse_param_attrs;
 /// # 示例
 ///
 /// ```ignore
-/// #[ferrite::api("https://api.github.com")]
+/// #[retrofit_rs::api("https://api.github.com")]
 /// trait GitHubApi {
 ///     // 隐式路径参数（通过名称匹配）
 ///     #[get("/users/{username}")]
@@ -85,18 +85,18 @@ pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
         #input
 
         #trait_vis struct #impl_name {
-            client: ::ferrite::Ferrite,
+            client: ::retrofit_rs::Ferrite,
         }
 
         impl #impl_name {
-            pub fn new() -> ::ferrite::Result<Self> {
-                let client = ::ferrite::Ferrite::builder()
+            pub fn new() -> ::retrofit_rs::Result<Self> {
+                let client = ::retrofit_rs::Ferrite::builder()
                     .base_url(#base_url)
                     .build()?;
                 Ok(Self { client })
             }
 
-            pub fn with_client(client: ::ferrite::Ferrite) -> Self {
+            pub fn with_client(client: ::retrofit_rs::Ferrite) -> Self {
                 Self { client }
             }
         }
