@@ -63,7 +63,11 @@ impl Ferrite {
 
         // Use interceptor chain
         if !self.interceptors.is_empty() {
-            let mut chain = Chain::new(self.interceptors.clone(), interceptor_request);
+            let mut chain = Chain::new(
+                self.interceptors.clone(),
+                interceptor_request,
+                self.client.clone(),
+            );
             let response = chain.proceed(chain.request().clone()).await?;
 
             if response.status >= 200 && response.status < 300 {

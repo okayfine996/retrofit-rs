@@ -41,11 +41,13 @@ mod error;
 pub mod interceptor;
 pub mod interceptors;
 mod request;
+pub mod types;
 
 pub use client::{Ferrite, FerriteBuilder};
 pub use error::{FerriteError, Result};
 pub use interceptor::{Chain, Interceptor, Request, Response};
 pub use request::RequestBuilder;
+pub use types::{Body, Header, Path, Query};
 
 // 重新导出宏
 pub use ferrite_macros::*;

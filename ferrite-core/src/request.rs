@@ -243,9 +243,10 @@ mod tests {
         .query("per_page", "10");
 
         let url = builder.build_url().unwrap();
-        assert_eq!(
-            url,
-            "https://api.example.com/users/octocat/repos?sort=updated&per_page=10"
-        );
+        // Query parameters order may vary (HashMap), so check components
+        assert!(url.starts_with("https://api.example.com/users/octocat/repos?"));
+        assert!(url.contains("sort=updated"));
+        assert!(url.contains("per_page=10"));
+        assert!(url.contains("&"));
     }
 }

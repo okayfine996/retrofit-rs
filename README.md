@@ -53,12 +53,6 @@ async fn main() -> Result<()> {
 }
 ```
 
-## 📖 Documentation
-
-- **[Quick Start Guide](QUICKSTART.md)** - Get started in 10 minutes
-- **[Design Document](DESIGN.md)** - Architecture and design decisions
-- **[API Documentation](https://docs.rs/ferrite)** - Full API reference
-
 ## 💡 Examples
 
 ### Basic Usage
@@ -74,6 +68,18 @@ let request = client.get("/users/{id}")
     .path_param("id", "123");
 
 let user: User = client.execute(request).await?;
+```
+
+### Timeout Configuration
+
+```rust
+use std::time::Duration;
+
+let client = Ferrite::builder()
+    .base_url("https://api.example.com")
+    .timeout(Duration::from_secs(60))          // Overall timeout (default: 30s)
+    .connect_timeout(Duration::from_secs(10))  // Connection timeout (default: 10s)
+    .build()?;
 ```
 
 ### With Interceptors
@@ -104,20 +110,11 @@ trait MyApi {
 ## 🎯 Run Examples
 
 ```bash
-# Basic usage
-cargo run --example simple_usage
+# GitHub API with type wrappers
+cargo run -p ferrite --example github
 
-# Declarative API with macros
-cargo run --example macro_usage
-
-# Interceptors (logging, auth, retry)
-cargo run --example interceptor_usage
-
-# Real-world GitHub API integration
-cargo run --example github_api
-
-# Advanced features
-cargo run --example advanced_usage
+# Timeout configuration
+cargo run -p ferrite --example timeout_config
 ```
 
 ## 🔧 Built-in Interceptors
@@ -190,7 +187,7 @@ ferrite/
 
 ## 🎓 Why "Ferrite"?
 
-**Ferrite** (铁氧体/铁素体) is a form of iron - perfectly complementing Rust's theme while representing the core strength and reliability of this HTTP client library.
+**Ferrite** is a form of iron - perfectly complementing Rust's theme while representing the core strength and reliability of this HTTP client library.
 
 ## 🤝 Contributing
 

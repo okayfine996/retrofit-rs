@@ -13,10 +13,23 @@ use params::parse_param_attrs;
 /// # 示例
 ///
 /// ```ignore
-/// #[retrofit::api("https://api.github.com")]
+/// #[ferrite::api("https://api.github.com")]
 /// trait GitHubApi {
+///     // 隐式路径参数（通过名称匹配）
 ///     #[get("/users/{username}")]
-///     async fn get_user(&self, #[path] username: &str) -> Result<User>;
+///     async fn get_user(&self, username: &str) -> Result<User>;
+///
+///     // 显式标记参数类型
+///     #[get("/search/users")]
+///     async fn search_users(&self, #[query] q: &str, #[query] per_page: u32) -> Result<SearchResult>;
+///
+///     // POST 请求with body
+///     #[post("/users")]
+///     async fn create_user(&self, #[body] user: User) -> Result<User>;
+///
+///     // 自定义 Header
+///     #[get("/user")]
+///     async fn get_authenticated_user(&self, #[header("Authorization")] token: &str) -> Result<User>;
 /// }
 /// ```
 #[proc_macro_attribute]
@@ -116,19 +129,64 @@ fn generate_method_impl(
 
     // 生成路径参数替换代码
     let mut builder_calls = Vec::new();
+
+    // 处理路径参数（显式 Path<T> 包装器）
+    for param in param_info.path_params() {
+        let param_name = &param.name;
+        let param_name_str = param_name.to_string();
+        builder_calls.push(quote! {
+            .path_param(#param_name_str, #param_name.0.to_string())
+        });
+    }
+
+    // 处理隐式路径参数（普通类型，通过名称匹配）
     for placeholder in &placeholders {
-        // 查找匹配的参数
+        // 检查是否有对应的常规参数
         if let Some(param) = param_info
-            .all_params
-            .iter()
-            .find(|p| p.to_string() == *placeholder)
+            .regular_params()
+            .find(|p| p.name == placeholder.as_str())
         {
+            let param_name = &param.name;
             builder_calls.push(quote! {
-                .path_param(#placeholder, #param.to_string())
+                .path_param(#placeholder, #param_name.to_string())
             });
         }
     }
 
+    // 处理查询参数（Query<T> 包装器）
+    for param in param_info.query_params() {
+        let param_name = &param.name;
+        let param_name_str = param_name.to_string();
+        builder_calls.push(quote! {
+            .query(#param_name_str, #param_name.0.to_string())
+        });
+    }
+
+    // 处理 Header 参数（Header<T> 包装器）
+    for param in param_info.header_params() {
+        let param_name = &param.name;
+        let header_name_str = param_name.to_string();
+        builder_calls.push(quote! {
+            .header(#header_name_str, #param_name.0.to_string())
+        });
+    }
+
+    // 处理请求体（Body<T> 包装器）
+    if let Some(body_param) = param_info.body_param() {
+        let param_name = &body_param.name;
+        builder_calls.push(quote! {
+            .json_body(&#param_name.0)?
+        });
+
+        // 如果有 body，需要返回 Result
+        return quote! {
+            let request = #method_builder(#path)
+                #(#builder_calls)*;
+            self.client.execute(request).await
+        };
+    }
+
+    // 没有 body 的情况
     quote! {
         let request = #method_builder(#path)
             #(#builder_calls)*;
@@ -163,29 +221,5 @@ pub fn delete(_args: TokenStream, input: TokenStream) -> TokenStream {
 /// HTTP 方法属性宏：PATCH
 #[proc_macro_attribute]
 pub fn patch(_args: TokenStream, input: TokenStream) -> TokenStream {
-    input
-}
-
-/// 参数属性宏：路径参数
-#[proc_macro_attribute]
-pub fn path(_args: TokenStream, input: TokenStream) -> TokenStream {
-    input
-}
-
-/// 参数属性宏：查询参数
-#[proc_macro_attribute]
-pub fn query(_args: TokenStream, input: TokenStream) -> TokenStream {
-    input
-}
-
-/// 参数属性宏：请求体
-#[proc_macro_attribute]
-pub fn body(_args: TokenStream, input: TokenStream) -> TokenStream {
-    input
-}
-
-/// 参数属性宏：Header
-#[proc_macro_attribute]
-pub fn header(_args: TokenStream, input: TokenStream) -> TokenStream {
     input
 }
