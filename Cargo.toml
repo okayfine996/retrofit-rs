@@ -1,7 +1,7 @@
 [workspace]
 members = [
-    "ferrite-core",
-    "ferrite-macros",
+    "retrofit-rs",
+    "retrofit-rs-macros",
     "retrofit-rs-examples",
 ]
 resolver = "2"

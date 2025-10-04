@@ -18,7 +18,7 @@ thiserror = "1.0"
 async-trait = "0.1"
 urlencoding = "2.1"
 base64 = "0.21"
-retrofit-rs-macros = { path = "../ferrite-macros", version = "0.1.0" }
+retrofit-rs-macros = { path = "../retrofit-rs-macros", version = "0.1.0" }
 tracing = "0.1"
 
 # Optional dependencies for retry interceptor
