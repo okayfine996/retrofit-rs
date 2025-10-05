@@ -1,4 +1,4 @@
-# Ferrite Implementation Roadmap
+# Retrofit Implementation Roadmap
 
 ## Phase 1: Core Features ✅ (Completed)
 
@@ -8,8 +8,8 @@
 - [x] Error type definitions
 
 ### HTTP Client
-- [x] Ferrite client wrapper
-- [x] FerriteBuilder (builder pattern)
+- [x] Retrofit client wrapper
+- [x] RetrofitBuilder (builder pattern)
 - [x] HTTP requests based on reqwest
 - [x] Timeout configuration
 - [x] Header management (global and request-level)
@@ -114,7 +114,7 @@ trait Interceptor {
     async fn intercept(&self, chain: &mut Chain) -> Result<Response>;
 }
 
-let client = Ferrite::builder()
+let client = Retrofit::builder()
     .add_interceptor(LoggingInterceptor::new())
     .add_interceptor(AuthInterceptor::bearer(token))
     .add_interceptor(RetryInterceptor::new(3))
@@ -144,7 +144,7 @@ trait Converter {
 - [x] Maximum retry count
 
 ```rust
-let client = Ferrite::builder()
+let client = Retrofit::builder()
     .add_interceptor(
         RetryInterceptor::new(3)
             .with_delay(Duration::from_secs(1))
@@ -161,7 +161,7 @@ let client = Ferrite::builder()
 - [ ] Cache validation (ETag, Last-Modified)
 
 ```rust
-let client = Ferrite::builder()
+let client = Retrofit::builder()
     .cache(Cache::memory(100))
     .build()?;
 ```
@@ -218,7 +218,7 @@ mod tests {
         mock.expect_get("/users/1")
             .respond_with(json!({"id": 1, "name": "Test"}));
 
-        let client = Ferrite::builder()
+        let client = Retrofit::builder()
             .base_url(&mock.url())
             .build()?;
 
@@ -241,7 +241,7 @@ mod tests {
 - [ ] Custom metrics
 
 ```rust
-let client = Ferrite::builder()
+let client = Retrofit::builder()
     .metrics(MetricsCollector::new())
     .build()?;
 

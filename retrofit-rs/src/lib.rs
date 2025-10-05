@@ -43,14 +43,14 @@ pub mod interceptors;
 mod request;
 pub mod types;
 
-pub use client::{Ferrite, FerriteBuilder};
-pub use error::{FerriteError, Result};
+pub use client::{Retrofit, RetrofitBuilder};
+pub use error::{Result, RetrofitError};
 pub use interceptor::{Chain, Interceptor, Request, Response};
 pub use request::RequestBuilder;
 pub use types::{Body, Header, Path, Query};
 
-// 重新导出宏
+// Re-export macros
 pub use retrofit_rs_macros::*;
 
-// 重新导出 async_trait，供宏使用
+// Re-export async_trait for macro usage
 pub use async_trait::async_trait;

@@ -42,7 +42,7 @@ impl Interceptor for LoggingInterceptor {
         let request = chain.request().clone();
         let start = Instant::now();
 
-        // 记录请求
+        // Log request
         println!("╭─────────────────────────────────────╮");
         println!("│ 🚀 HTTP Request                     │");
         println!("╰─────────────────────────────────────╯");
@@ -61,12 +61,12 @@ impl Interceptor for LoggingInterceptor {
             }
         }
 
-        // 执行请求
+        // Execute request
         let response = chain.proceed(request).await;
 
         let duration = start.elapsed();
 
-        // 记录响应
+        // Log response
         match &response {
             Ok(resp) => {
                 println!();

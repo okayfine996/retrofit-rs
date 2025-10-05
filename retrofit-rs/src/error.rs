@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::time::Duration;
 use thiserror::Error;
 
-/// Ferrite error types with detailed context
+/// Retrofit error types with detailed context
 #[derive(Error, Debug)]
-pub enum FerriteError {
+pub enum RetrofitError {
     /// Connection failed (network unreachable, connection refused, etc.)
     #[error("Connection failed to {url}: {message}")]
     ConnectionError { url: String, message: String },
@@ -73,7 +73,7 @@ pub enum FerriteError {
     RequestError(String),
 }
 
-impl FerriteError {
+impl RetrofitError {
     /// Create a connection error
     pub fn connection_error(url: impl Into<String>, message: impl Into<String>) -> Self {
         Self::ConnectionError {
@@ -195,7 +195,7 @@ impl FerriteError {
 }
 
 /// Convert from reqwest::Error with context
-impl From<reqwest::Error> for FerriteError {
+impl From<reqwest::Error> for RetrofitError {
     fn from(err: reqwest::Error) -> Self {
         let url = err
             .url()
@@ -225,7 +225,7 @@ impl From<reqwest::Error> for FerriteError {
 }
 
 /// Convert from serde_json::Error with context
-impl From<serde_json::Error> for FerriteError {
+impl From<serde_json::Error> for RetrofitError {
     fn from(err: serde_json::Error) -> Self {
         Self::JsonError {
             context: "unknown".to_string(),
@@ -234,8 +234,8 @@ impl From<serde_json::Error> for FerriteError {
     }
 }
 
-/// Result type alias for Ferrite operations
-pub type Result<T> = std::result::Result<T, FerriteError>;
+/// Result type alias for Retrofit operations
+pub type Result<T> = std::result::Result<T, RetrofitError>;
 
 #[cfg(test)]
 mod tests {
@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn test_connection_error() {
-        let error = FerriteError::connection_error("https://api.example.com", "refused");
+        let error = RetrofitError::connection_error("https://api.example.com", "refused");
         assert!(error.to_string().contains("Connection failed"));
         assert!(error.to_string().contains("api.example.com"));
         assert!(error.url().unwrap().contains("api.example.com"));
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn test_timeout_error() {
         let error =
-            FerriteError::timeout_error("GET", "https://api.example.com", Duration::from_secs(30));
+            RetrofitError::timeout_error("GET", "https://api.example.com", Duration::from_secs(30));
         assert!(error.to_string().contains("Request timeout"));
         assert!(error.is_timeout());
         assert!(error.is_retryable());
@@ -260,7 +260,7 @@ mod tests {
 
     #[test]
     fn test_http_error() {
-        let error = FerriteError::http_error(
+        let error = RetrofitError::http_error(
             404,
             "GET",
             "https://api.example.com/users",
@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn test_http_500_error() {
-        let error = FerriteError::http_error(
+        let error = RetrofitError::http_error(
             500,
             "POST",
             "https://api.example.com/data",
@@ -288,14 +288,14 @@ mod tests {
 
     #[test]
     fn test_config_error() {
-        let error = FerriteError::ConfigError("base_url is required".to_string());
+        let error = RetrofitError::ConfigError("base_url is required".to_string());
         assert!(error.to_string().contains("Configuration error"));
         assert!(error.to_string().contains("base_url is required"));
     }
 
     #[test]
     fn test_json_error() {
-        let error = FerriteError::JsonError {
+        let error = RetrofitError::JsonError {
             context: "response deserialization".to_string(),
             message: "expected string".to_string(),
         };
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn test_url_parse_error() {
-        let error = FerriteError::UrlParseError {
+        let error = RetrofitError::UrlParseError {
             url: "/invalid".to_string(),
             message: "missing scheme".to_string(),
         };
@@ -315,19 +315,19 @@ mod tests {
 
     #[test]
     fn test_is_retryable() {
-        assert!(FerriteError::timeout_error("GET", "url", Duration::from_secs(1)).is_retryable());
-        assert!(FerriteError::connection_error("url", "msg").is_retryable());
-        assert!(FerriteError::http_error(500, "GET", "url", None).is_retryable());
-        assert!(FerriteError::http_error(429, "GET", "url", None).is_retryable());
-        assert!(!FerriteError::http_error(404, "GET", "url", None).is_retryable());
+        assert!(RetrofitError::timeout_error("GET", "url", Duration::from_secs(1)).is_retryable());
+        assert!(RetrofitError::connection_error("url", "msg").is_retryable());
+        assert!(RetrofitError::http_error(500, "GET", "url", None).is_retryable());
+        assert!(RetrofitError::http_error(429, "GET", "url", None).is_retryable());
+        assert!(!RetrofitError::http_error(404, "GET", "url", None).is_retryable());
     }
 
     #[test]
     fn test_status_reason() {
-        let error = FerriteError::http_error(401, "GET", "url", None);
+        let error = RetrofitError::http_error(401, "GET", "url", None);
         assert!(error.to_string().contains("Unauthorized"));
 
-        let error = FerriteError::http_error(503, "GET", "url", None);
+        let error = RetrofitError::http_error(503, "GET", "url", None);
         assert!(error.to_string().contains("Service Unavailable"));
     }
 }

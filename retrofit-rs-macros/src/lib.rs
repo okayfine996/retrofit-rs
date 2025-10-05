@@ -8,28 +8,34 @@ mod params;
 use method::parse_method_attrs;
 use params::parse_param_attrs;
 
-/// `#[api(base_url)]` 宏，用于定义 API trait
+/// `#[api(base_url)]` macro for defining API traits
 ///
-/// # 示例
+/// # Example
 ///
 /// ```ignore
-/// #[retrofit_rs::api("https://api.github.com")]
+/// use retrofit_rs::{api, get, post, Path, Query, Body, Header, Result};
+///
+/// #[api("https://api.github.com")]
 /// trait GitHubApi {
-///     // 隐式路径参数（通过名称匹配）
+///     // Implicit path parameters (matched by name)
 ///     #[get("/users/{username}")]
 ///     async fn get_user(&self, username: &str) -> Result<User>;
 ///
-///     // 显式标记参数类型
+///     // Explicit path parameter using Path<T> wrapper
+///     #[get("/users/{id}")]
+///     async fn get_user_by_id(&self, id: Path<u64>) -> Result<User>;
+///
+///     // Query parameters using Query<T> wrapper
 ///     #[get("/search/users")]
-///     async fn search_users(&self, #[query] q: &str, #[query] per_page: u32) -> Result<SearchResult>;
+///     async fn search_users(&self, q: Query<String>, per_page: Query<u32>) -> Result<SearchResult>;
 ///
-///     // POST 请求with body
+///     // POST request with body using Body<T> wrapper
 ///     #[post("/users")]
-///     async fn create_user(&self, #[body] user: User) -> Result<User>;
+///     async fn create_user(&self, user: Body<User>) -> Result<User>;
 ///
-///     // 自定义 Header
+///     // Custom header using Header<T> wrapper
 ///     #[get("/user")]
-///     async fn get_authenticated_user(&self, #[header("Authorization")] token: &str) -> Result<User>;
+///     async fn get_authenticated_user(&self, authorization: Header<String>) -> Result<User>;
 /// }
 /// ```
 #[proc_macro_attribute]
@@ -42,10 +48,10 @@ pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
     let trait_name = &input.ident;
     let trait_vis = &input.vis;
 
-    // 生成实现结构体名称
+    // Generate implementation struct name
     let impl_name = syn::Ident::new(&format!("{}Client", trait_name), trait_name.span());
 
-    // 处理每个方法
+    // Process each method
     let mut method_impls = Vec::new();
 
     for item in &input.items {
@@ -54,20 +60,20 @@ pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
             let method_inputs = &method.sig.inputs;
             let method_output = &method.sig.output;
 
-            // 解析方法属性（如 #[get], #[post] 等）
+            // Parse method attributes (e.g., #[get], #[post], etc.)
             let method_info = match parse_method_attrs(&method.attrs) {
                 Ok(info) => info,
                 Err(e) => return e.to_compile_error().into(),
             };
 
             if let Some((http_method, path)) = method_info {
-                // 解析参数
+                // Parse parameters
                 let param_info = match parse_param_attrs(method_inputs) {
                     Ok(info) => info,
                     Err(e) => return e.to_compile_error().into(),
                 };
 
-                // 生成方法实现
+                // Generate method implementation
                 let impl_body = generate_method_impl(&http_method, &path, &param_info);
 
                 method_impls.push(quote! {
@@ -79,24 +85,24 @@ pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
         }
     }
 
-    // 生成最终代码
+    // Generate final code
     let expanded = quote! {
         #[::async_trait::async_trait]
         #input
 
         #trait_vis struct #impl_name {
-            client: ::retrofit_rs::Ferrite,
+            client: ::retrofit_rs::Retrofit,
         }
 
         impl #impl_name {
             pub fn new() -> ::retrofit_rs::Result<Self> {
-                let client = ::retrofit_rs::Ferrite::builder()
+                let client = ::retrofit_rs::Retrofit::builder()
                     .base_url(#base_url)
                     .build()?;
                 Ok(Self { client })
             }
 
-            pub fn with_client(client: ::retrofit_rs::Ferrite) -> Self {
+            pub fn with_client(client: ::retrofit_rs::Retrofit) -> Self {
                 Self { client }
             }
         }
@@ -124,13 +130,13 @@ fn generate_method_impl(
         _ => quote! { self.client.get },
     };
 
-    // 提取路径中的所有占位符
+    // Extract all placeholders from the path
     let placeholders = params::extract_placeholders(path);
 
-    // 生成路径参数替换代码
+    // Generate path parameter replacement code
     let mut builder_calls = Vec::new();
 
-    // 处理路径参数（显式 Path<T> 包装器）
+    // Handle path parameters (explicit Path<T> wrapper)
     for param in param_info.path_params() {
         let param_name = &param.name;
         let param_name_str = param_name.to_string();
@@ -139,9 +145,9 @@ fn generate_method_impl(
         });
     }
 
-    // 处理隐式路径参数（普通类型，通过名称匹配）
+    // Handle implicit path parameters (regular types, matched by name)
     for placeholder in &placeholders {
-        // 检查是否有对应的常规参数
+        // Check if there's a corresponding regular parameter
         if let Some(param) = param_info
             .regular_params()
             .find(|p| p.name == placeholder.as_str())
@@ -153,7 +159,7 @@ fn generate_method_impl(
         }
     }
 
-    // 处理查询参数（Query<T> 包装器）
+    // Handle query parameters (Query<T> wrapper)
     for param in param_info.query_params() {
         let param_name = &param.name;
         let param_name_str = param_name.to_string();
@@ -162,7 +168,7 @@ fn generate_method_impl(
         });
     }
 
-    // 处理 Header 参数（Header<T> 包装器）
+    // Handle header parameters (Header<T> wrapper)
     for param in param_info.header_params() {
         let param_name = &param.name;
         let header_name_str = param_name.to_string();
@@ -171,14 +177,14 @@ fn generate_method_impl(
         });
     }
 
-    // 处理请求体（Body<T> 包装器）
+    // Handle request body (Body<T> wrapper)
     if let Some(body_param) = param_info.body_param() {
         let param_name = &body_param.name;
         builder_calls.push(quote! {
             .json_body(&#param_name.0)?
         });
 
-        // 如果有 body，需要返回 Result
+        // Return Result if body is present
         return quote! {
             let request = #method_builder(#path)
                 #(#builder_calls)*;
@@ -186,7 +192,7 @@ fn generate_method_impl(
         };
     }
 
-    // 没有 body 的情况
+    // Case without body
     quote! {
         let request = #method_builder(#path)
             #(#builder_calls)*;
@@ -194,31 +200,31 @@ fn generate_method_impl(
     }
 }
 
-/// HTTP 方法属性宏：GET
+/// HTTP method attribute macro: GET
 #[proc_macro_attribute]
 pub fn get(_args: TokenStream, input: TokenStream) -> TokenStream {
     input
 }
 
-/// HTTP 方法属性宏：POST
+/// HTTP method attribute macro: POST
 #[proc_macro_attribute]
 pub fn post(_args: TokenStream, input: TokenStream) -> TokenStream {
     input
 }
 
-/// HTTP 方法属性宏：PUT
+/// HTTP method attribute macro: PUT
 #[proc_macro_attribute]
 pub fn put(_args: TokenStream, input: TokenStream) -> TokenStream {
     input
 }
 
-/// HTTP 方法属性宏：DELETE
+/// HTTP method attribute macro: DELETE
 #[proc_macro_attribute]
 pub fn delete(_args: TokenStream, input: TokenStream) -> TokenStream {
     input
 }
 
-/// HTTP 方法属性宏：PATCH
+/// HTTP method attribute macro: PATCH
 #[proc_macro_attribute]
 pub fn patch(_args: TokenStream, input: TokenStream) -> TokenStream {
     input

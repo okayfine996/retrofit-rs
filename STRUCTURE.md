@@ -1,10 +1,10 @@
-# Ferrite Project Structure
+# Retrofit Project Structure
 
-This document describes the directory structure of the Ferrite workspace.
+This document describes the directory structure of the Retrofit workspace.
 
 ## Overview
 
-Ferrite is organized as a Cargo workspace with multiple crates:
+Retrofit is organized as a Cargo workspace with multiple crates:
 
 ```
 ferrite/                       # Workspace root
@@ -179,7 +179,7 @@ ferrite/
 
 No changes needed! Import remains the same:
 ```rust
-use ferrite::{Ferrite, Result};
+use ferrite::{Retrofit, Result};
 use ferrite::{api, get, post};
 ```
 

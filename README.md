@@ -58,9 +58,9 @@ async fn main() -> Result<()> {
 ### Basic Usage
 
 ```rust
-use retrofit_rs::{Ferrite, Result};
+use retrofit_rs::{Retrofit, Result};
 
-let client = Ferrite::builder()
+let client = Retrofit::builder()
     .base_url("https://api.example.com")
     .build()?;
 
@@ -75,7 +75,7 @@ let user: User = client.execute(request).await?;
 ```rust
 use std::time::Duration;
 
-let client = Ferrite::builder()
+let client = Retrofit::builder()
     .base_url("https://api.example.com")
     .timeout(Duration::from_secs(60))          // Overall timeout (default: 30s)
     .connect_timeout(Duration::from_secs(10))  // Connection timeout (default: 10s)
@@ -87,7 +87,7 @@ let client = Ferrite::builder()
 ```rust
 use retrofit_rs::interceptors::{LoggingInterceptor, AuthInterceptor};
 
-let client = Ferrite::builder()
+let client = Retrofit::builder()
     .base_url("https://api.example.com")
     .add_interceptor(LoggingInterceptor::body())
     .add_interceptor(AuthInterceptor::bearer("token"))
@@ -125,7 +125,7 @@ trait BookApi {
 }
 
 // Use the API
-let client = retrofit_rs::Ferrite::builder()
+let client = retrofit_rs::Retrofit::builder()
     .base_url("http://localhost:3030")
     .build()?;
 let api = BookApiClient::with_client(client);

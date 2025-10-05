@@ -2,7 +2,7 @@
 //!
 //! This example demonstrates a complete CRUD application:
 //! 1. A simple HTTP server providing Book CRUD APIs
-//! 2. A Ferrite client to consume these APIs
+//! 2. A Retrofit client to consume these APIs
 //!
 //! Run: cargo run -p ferrite --example book_crud
 
@@ -13,7 +13,7 @@ use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use warp::{Filter, Reply};
 
-// Re-export Result for Ferrite client
+// Re-export Result for Retrofit client
 type Result<T> = retrofit_rs::Result<T>;
 
 // ============================================================================
@@ -329,7 +329,7 @@ async fn start_server(db: BookDb) -> Result<()> {
 }
 
 // ============================================================================
-// Ferrite API Client
+// Retrofit API Client
 // ============================================================================
 
 #[api("http://127.0.0.1:3030")]
@@ -375,10 +375,10 @@ async fn run_client_demo() -> Result<()> {
     // Wait for server to start
     tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
 
-    println!("📖 Ferrite Book API Client Demo");
+    println!("📖 Retrofit Book API Client Demo");
     println!("{}", "=".repeat(70));
 
-    let client = retrofit_rs::Ferrite::builder()
+    let client = retrofit_rs::Retrofit::builder()
         .base_url("http://127.0.0.1:3030")
         .build()?;
     let api = BookApiClient::with_client(client);

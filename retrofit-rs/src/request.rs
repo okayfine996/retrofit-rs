@@ -1,4 +1,4 @@
-use crate::error::{FerriteError, Result};
+use crate::error::{Result, RetrofitError};
 use reqwest::Method;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -48,7 +48,7 @@ impl RequestBuilder {
 
     /// Set JSON request body
     pub fn json_body<T: Serialize>(mut self, body: &T) -> Result<Self> {
-        let json_str = serde_json::to_string(body).map_err(|e| FerriteError::JsonError {
+        let json_str = serde_json::to_string(body).map_err(|e| RetrofitError::JsonError {
             context: format!("serializing request body for {} {}", self.method, self.path),
             message: e.to_string(),
         })?;
@@ -68,7 +68,7 @@ impl RequestBuilder {
             if url.contains(&placeholder) {
                 url = url.replace(&placeholder, value);
             } else {
-                return Err(FerriteError::UrlParseError {
+                return Err(RetrofitError::UrlParseError {
                     url: url.clone(),
                     message: format!("Path parameter '{}' not found in URL template", key),
                 });
@@ -187,7 +187,7 @@ mod tests {
         let result = builder.build_url();
         assert!(result.is_err());
         match result.unwrap_err() {
-            FerriteError::UrlParseError { message, .. } => {
+            RetrofitError::UrlParseError { message, .. } => {
                 assert!(message.contains("not found in URL"));
             }
             _ => panic!("Expected UrlParseError"),

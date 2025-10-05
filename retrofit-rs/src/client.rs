@@ -1,4 +1,4 @@
-use crate::error::{FerriteError, Result};
+use crate::error::{Result, RetrofitError};
 use crate::interceptor::{Chain, Interceptor};
 use crate::request::RequestBuilder;
 use reqwest::Method;
@@ -8,18 +8,18 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tracing::{debug, error, info, instrument, trace, warn};
 
-/// Ferrite HTTP client
+/// Retrofit HTTP client
 #[derive(Clone)]
-pub struct Ferrite {
+pub struct Retrofit {
     base_url: String,
     client: reqwest::Client,
     default_headers: HashMap<String, String>,
     interceptors: Vec<Arc<dyn Interceptor>>,
 }
 
-impl std::fmt::Debug for Ferrite {
+impl std::fmt::Debug for Retrofit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Ferrite")
+        f.debug_struct("Retrofit")
             .field("base_url", &self.base_url)
             .field("default_headers", &self.default_headers)
             .field("interceptors_count", &self.interceptors.len())
@@ -27,10 +27,10 @@ impl std::fmt::Debug for Ferrite {
     }
 }
 
-impl Ferrite {
+impl Retrofit {
     /// Create a new builder
-    pub fn builder() -> FerriteBuilder {
-        FerriteBuilder::new()
+    pub fn builder() -> RetrofitBuilder {
+        RetrofitBuilder::new()
     }
 
     /// Execute a request and return deserialized response
@@ -53,12 +53,12 @@ impl Ferrite {
     /// # Example
     ///
     /// ```no_run
-    /// # use ferrite::*;
+    /// # use retrofit_rs::*;
     /// # use serde::Deserialize;
     /// # #[derive(Deserialize)]
     /// # struct User { name: String }
     /// # async fn example() -> Result<()> {
-    /// let client = Ferrite::builder()
+    /// let client = Retrofit::builder()
     ///     .base_url("https://api.example.com")
     ///     .build()?;
     ///
@@ -71,7 +71,7 @@ impl Ferrite {
         let url = request.build_url()?;
         let text = self.execute_with_interceptors(request).await?;
 
-        serde_json::from_str::<T>(&text).map_err(|e| FerriteError::JsonError {
+        serde_json::from_str::<T>(&text).map_err(|e| RetrofitError::JsonError {
             context: format!("deserializing response from {}", url),
             message: e.to_string(),
         })
@@ -167,7 +167,7 @@ impl Ferrite {
                     "HTTP request returned error status"
                 );
 
-                Err(FerriteError::http_error_with_headers(
+                Err(RetrofitError::http_error_with_headers(
                     response.status,
                     interceptor_request.method.clone(),
                     interceptor_request.url.clone(),
@@ -203,7 +203,7 @@ impl Ferrite {
             let text = response
                 .text()
                 .await
-                .map_err(|e| FerriteError::BodyReadError {
+                .map_err(|e| RetrofitError::BodyReadError {
                     url: interceptor_request.url.clone(),
                     message: e.to_string(),
                 })?;
@@ -217,7 +217,7 @@ impl Ferrite {
                     duration_ms = duration.as_millis(),
                     "HTTP request returned error status"
                 );
-                return Err(FerriteError::http_error_with_headers(
+                return Err(RetrofitError::http_error_with_headers(
                     status.as_u16(),
                     interceptor_request.method.clone(),
                     interceptor_request.url.clone(),
@@ -271,15 +271,15 @@ impl Ferrite {
     }
 }
 
-/// Ferrite builder
-pub struct FerriteBuilder {
+/// Retrofit builder
+pub struct RetrofitBuilder {
     base_url: Option<String>,
     timeout: Option<Duration>,
     default_headers: HashMap<String, String>,
     interceptors: Vec<Arc<dyn Interceptor>>,
 }
 
-impl FerriteBuilder {
+impl RetrofitBuilder {
     pub fn new() -> Self {
         Self {
             base_url: None,
@@ -313,11 +313,11 @@ impl FerriteBuilder {
         self
     }
 
-    /// Build Ferrite client
-    pub fn build(self) -> Result<Ferrite> {
+    /// Build Retrofit client
+    pub fn build(self) -> Result<Retrofit> {
         let base_url = self
             .base_url
-            .ok_or_else(|| FerriteError::ConfigError("base_url is required".to_string()))?;
+            .ok_or_else(|| RetrofitError::ConfigError("base_url is required".to_string()))?;
 
         let mut client_builder = reqwest::Client::builder();
 
@@ -327,9 +327,9 @@ impl FerriteBuilder {
 
         let client = client_builder
             .build()
-            .map_err(|e| FerriteError::ConfigError(format!("Failed to create client: {}", e)))?;
+            .map_err(|e| RetrofitError::ConfigError(format!("Failed to create client: {}", e)))?;
 
-        Ok(Ferrite {
+        Ok(Retrofit {
             base_url,
             client,
             default_headers: self.default_headers,
@@ -338,7 +338,7 @@ impl FerriteBuilder {
     }
 }
 
-impl Default for FerriteBuilder {
+impl Default for RetrofitBuilder {
     fn default() -> Self {
         Self::new()
     }
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn test_builder_new() {
-        let builder = FerriteBuilder::new();
+        let builder = RetrofitBuilder::new();
         assert!(builder.base_url.is_none());
         assert!(builder.timeout.is_some());
         assert_eq!(builder.default_headers.len(), 0);
@@ -358,7 +358,7 @@ mod tests {
 
     #[test]
     fn test_builder_base_url() {
-        let builder = Ferrite::builder().base_url("https://api.example.com");
+        let builder = Retrofit::builder().base_url("https://api.example.com");
 
         assert_eq!(
             builder.base_url,
@@ -369,16 +369,16 @@ mod tests {
     #[test]
     fn test_builder_timeout() {
         let custom_timeout = Duration::from_secs(60);
-        let builder = Ferrite::builder().timeout(custom_timeout);
+        let builder = Retrofit::builder().timeout(custom_timeout);
 
         assert_eq!(builder.timeout, Some(custom_timeout));
     }
 
     #[test]
     fn test_builder_add_header() {
-        let builder = Ferrite::builder()
+        let builder = Retrofit::builder()
             .add_header("Authorization", "Bearer token")
-            .add_header("User-Agent", "Ferrite/0.3.0");
+            .add_header("User-Agent", "Retrofit/0.3.0");
 
         assert_eq!(builder.default_headers.len(), 2);
         assert_eq!(
@@ -389,11 +389,11 @@ mod tests {
 
     #[test]
     fn test_builder_build_without_base_url() {
-        let result = Ferrite::builder().build();
+        let result = Retrofit::builder().build();
 
         assert!(result.is_err());
         match result.unwrap_err() {
-            FerriteError::ConfigError(msg) => {
+            RetrofitError::ConfigError(msg) => {
                 assert!(msg.contains("base_url is required"));
             }
             _ => panic!("Expected ConfigError"),
@@ -402,10 +402,10 @@ mod tests {
 
     #[test]
     fn test_builder_build_success() {
-        let result = Ferrite::builder()
+        let result = Retrofit::builder()
             .base_url("https://api.example.com")
             .timeout(Duration::from_secs(30))
-            .add_header("User-Agent", "Ferrite")
+            .add_header("User-Agent", "Retrofit")
             .build();
 
         assert!(result.is_ok());
@@ -415,7 +415,7 @@ mod tests {
 
     #[test]
     fn test_client_get_request() {
-        let client = Ferrite::builder()
+        let client = Retrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -426,7 +426,7 @@ mod tests {
 
     #[test]
     fn test_client_post_request() {
-        let client = Ferrite::builder()
+        let client = Retrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -437,7 +437,7 @@ mod tests {
 
     #[test]
     fn test_client_put_request() {
-        let client = Ferrite::builder()
+        let client = Retrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -448,7 +448,7 @@ mod tests {
 
     #[test]
     fn test_client_delete_request() {
-        let client = Ferrite::builder()
+        let client = Retrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -459,7 +459,7 @@ mod tests {
 
     #[test]
     fn test_client_patch_request() {
-        let client = Ferrite::builder()
+        let client = Retrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -470,7 +470,7 @@ mod tests {
 
     #[test]
     fn test_client_clone() {
-        let client = Ferrite::builder()
+        let client = Retrofit::builder()
             .base_url("https://api.example.com")
             .add_header("Authorization", "Bearer token")
             .build()

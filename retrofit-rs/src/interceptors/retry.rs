@@ -1,4 +1,4 @@
-use crate::error::{FerriteError, Result};
+use crate::error::{Result, RetrofitError};
 use crate::interceptor::{Chain, Interceptor, Response};
 use async_trait::async_trait;
 use std::time::Duration;
@@ -39,14 +39,14 @@ impl RetryInterceptor {
         self
     }
 
-    fn should_retry(&self, error: &FerriteError) -> bool {
-        // Use the new is_retryable() method from FerriteError
+    fn should_retry(&self, error: &RetrofitError) -> bool {
+        // Use the new is_retryable() method from RetrofitError
         if error.is_retryable() {
             match error {
-                FerriteError::TimeoutError { .. } | FerriteError::ConnectionError { .. } => {
+                RetrofitError::TimeoutError { .. } | RetrofitError::ConnectionError { .. } => {
                     self.retry_on_timeout
                 }
-                FerriteError::HttpError { status, .. } => {
+                RetrofitError::HttpError { status, .. } => {
                     self.retry_on_5xx && (*status >= 500 && *status < 600 || *status == 429)
                 }
                 _ => false,
@@ -76,7 +76,7 @@ impl Interceptor for RetryInterceptor {
                     }
 
                     println!(
-                        "⚠️  请求失败，{} 秒后重试... (尝试 {}/{})",
+                        "⚠️  Request failed, retrying in {} seconds... (attempt {}/{})",
                         self.retry_delay.as_secs(),
                         attempts,
                         self.max_retries

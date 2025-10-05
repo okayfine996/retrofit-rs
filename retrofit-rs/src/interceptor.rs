@@ -21,14 +21,14 @@ pub struct Response {
 
 /// Interceptor chain for processing requests and responses
 ///
-/// The chain reuses a `reqwest::Client` from the parent `Ferrite` instance
+/// The chain reuses a `reqwest::Client` from the parent `Retrofit` instance
 /// to avoid creating a new client for each request, which improves performance
 /// and enables connection pooling.
 pub struct Chain {
     interceptors: Vec<Arc<dyn Interceptor>>,
     index: usize,
     request: Request,
-    /// Reused HTTP client from Ferrite (cheap to clone, uses Arc internally)
+    /// Reused HTTP client from Retrofit (cheap to clone, uses Arc internally)
     client: reqwest::Client,
 }
 
@@ -38,7 +38,7 @@ impl Chain {
     /// # Parameters
     /// - `interceptors`: List of interceptors to apply
     /// - `request`: The HTTP request to process
-    /// - `client`: Reusable HTTP client from Ferrite (enables connection pooling)
+    /// - `client`: Reusable HTTP client from Retrofit (enables connection pooling)
     pub fn new(
         interceptors: Vec<Arc<dyn Interceptor>>,
         request: Request,
@@ -73,9 +73,9 @@ impl Chain {
 
     /// Execute actual network request
     async fn execute_request(&self, request: Request) -> Result<Response> {
-        // Reuse the client from Ferrite (avoids creating new client each time)
+        // Reuse the client from Retrofit (avoids creating new client each time)
         let method = reqwest::Method::from_bytes(request.method.as_bytes())
-            .map_err(|e| crate::error::FerriteError::ConfigError(e.to_string()))?;
+            .map_err(|e| crate::error::RetrofitError::ConfigError(e.to_string()))?;
 
         let mut req = self.client.request(method, &request.url);
 

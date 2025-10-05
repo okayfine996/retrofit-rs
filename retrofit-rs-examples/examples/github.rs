@@ -108,15 +108,15 @@ trait GitHubApi {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    println!("🔧 Ferrite Type Wrappers Example - GitHub Public API\n");
+    println!("🔧 Retrofit Type Wrappers Example - GitHub Public API\n");
     println!("Demonstrates how to use Path<T> and Query<T> type wrappers");
     println!("All API calls are public and require no authentication\n");
     println!("{}", "=".repeat(60));
 
     // Create client (add User-Agent header as required by GitHub API)
-    let client = retrofit_rs::Ferrite::builder()
+    let client = retrofit_rs::Retrofit::builder()
         .base_url("https://api.github.com")
-        .add_header("User-Agent", "Ferrite-Example/1.0")
+        .add_header("User-Agent", "Retrofit-Example/1.0")
         .build()?;
     let api = GitHubApiClient::with_client(client);
 
