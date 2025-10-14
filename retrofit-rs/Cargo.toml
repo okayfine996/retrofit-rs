@@ -7,8 +7,8 @@ license = "MIT"
 readme = "../README.md"
 keywords = ["http", "client", "retrofit", "api", "rest"]
 categories = ["web-programming::http-client", "asynchronous"]
-repository = "https://github.com/okayfine996/ferrite"
-homepage = "https://github.com/okayfine996/ferrite"
+repository = "https://github.com/okayfine996/retrofit-rs"
+homepage = "https://github.com/okayfine996/retrofit-rs"
 
 [dependencies]
 reqwest = { version = "0.11", features = ["json"] }
@@ -21,13 +21,13 @@ base64 = "0.21"
 retrofit-rs-macros = { path = "../retrofit-rs-macros", version = "0.1.0" }
 tracing = "0.1"
 
-# Optional dependencies for retry interceptor
-tokio = { version = "1", features = ["time"], optional = true }
-
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tokio-test = "0.4"
 
 [features]
-default = ["retry"]
-retry = ["tokio"]
+default = ["async"]
+# Async support (uses tokio runtime)
+async = []
+# Sync (blocking/synchronous) support
+sync = ["reqwest/blocking"]

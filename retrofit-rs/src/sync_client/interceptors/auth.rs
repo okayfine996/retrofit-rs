@@ -1,9 +1,8 @@
-use crate::error::Result;
-use crate::interceptor::{Chain, Interceptor, Response};
-use async_trait::async_trait;
+use crate::core::Result;
+use crate::sync_client::interceptor::{Chain, Interceptor, Response};
 use base64::{engine::general_purpose, Engine as _};
 
-/// Authentication interceptor for automatically adding auth headers
+/// Authentication interceptor for automatically adding auth headers (synchronous version)
 pub struct AuthInterceptor {
     pub(crate) auth_type: AuthType,
 }
@@ -55,9 +54,8 @@ impl AuthInterceptor {
     }
 }
 
-#[async_trait]
 impl Interceptor for AuthInterceptor {
-    async fn intercept(&self, chain: &mut Chain) -> Result<Response> {
+    fn intercept(&self, chain: &mut Chain) -> Result<Response> {
         let mut request = chain.request().clone();
 
         // Add authentication header
@@ -84,6 +82,6 @@ impl Interceptor for AuthInterceptor {
             request.headers.push((header_name, header_value));
         }
 
-        chain.proceed(request).await
+        chain.proceed(request)
     }
 }

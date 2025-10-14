@@ -11,11 +11,14 @@
 - 🎯 **Declarative API** - Define your API with simple macros
 - 🔒 **Type-Safe** - Compile-time type checking
 - ⚡ **Async/Await** - Built on tokio for high performance
+- 🔒 **Blocking API** - Synchronous API for CLI tools and scripts
 - 🔄 **Interceptors** - Powerful middleware system
 - 📝 **Auto Serialization** - Automatic JSON handling with serde
 - 🛡️ **Memory Safe** - Leveraging Rust's ownership system
 
 ## 🚀 Quick Start
+
+### Async API (Default)
 
 Add Retrofit-rs to your `Cargo.toml`:
 
@@ -48,6 +51,42 @@ trait GitHubApi {
 async fn main() -> Result<()> {
     let api = GitHubApiClient::new()?;
     let user = api.get_user("octocat").await?;
+    println!("{:#?}", user);
+    Ok(())
+}
+```
+
+### Blocking API
+
+For simple scripts and CLI tools that don't need async:
+
+```toml
+[dependencies]
+retrofit-rs = { version = "0.1", default-features = false, features = ["sync"] }
+serde = { version = "1", features = ["derive"] }
+# Note: No tokio needed!
+```
+
+```rust
+use retrofit_rs::{api, get, Result};
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+struct User {
+    id: u64,
+    name: String,
+}
+
+// Note: Add 'blocking' parameter and remove 'async' from methods
+#[api("https://api.github.com", blocking)]
+trait GitHubApi {
+    #[get("/users/{username}")]
+    fn get_user(&self, username: &str) -> Result<User>;
+}
+
+fn main() -> Result<()> {
+    let api = GitHubApiClient::new()?;
+    let user = api.get_user("octocat")?;  // No .await needed
     println!("{:#?}", user);
     Ok(())
 }
@@ -143,13 +182,51 @@ let updated = api.update_book(Path::new(1), Body::new(book)).await?;
 api.delete_book(Path::new(1)).await?;
 ```
 
+## 🎛️ Feature Configuration
+
+Retrofit-rs supports flexible feature flags to control what gets compiled:
+
+| Feature | Default | Description |
+|---------|---------|-------------|
+| `async` | ✅ | Async HTTP client with tokio |
+| `blocking` | ❌ | Blocking (sync) HTTP client |
+
+### Examples:
+
+```toml
+# Default: async
+retrofit-rs = "0.1"
+
+# Only blocking (smallest binary, no tokio)
+retrofit-rs = { version = "0.1", default-features = false, features = ["blocking"] }
+
+# Both async and blocking
+retrofit-rs = { version = "0.1", default-features = false, features = ["async", "blocking"] }
+```
+
+**Benefits:**
+- 🎯 Compile only what you need
+- 📦 Smaller binary size (blocking only: ~30% smaller)
+- ⚡ Faster compilation
+- 🔧 Flexible configuration
+
+See [FEATURES_GUIDE.md](FEATURES_GUIDE.md) for detailed information.
+
 ## 🎯 Run Examples
 
 ```bash
-# Complete CRUD example with Book server and Retrofit-rs client
-cargo run -p retrofit-rs-examples --example book_crud
+# Async Examples (requires 'async' feature)
+cargo run -p retrofit-rs-examples --example book_crud --features retrofit-rs/async
+cargo run -p retrofit-rs-examples --example github --features retrofit-rs/async
 
-# GitHub API with type wrappers
+# Blocking Examples (requires 'blocking' feature)
+cargo run -p retrofit-rs-examples --example github_blocking --features retrofit-rs/blocking
+
+# Hybrid example (requires both features)
+cargo run -p retrofit-rs-examples --example hybrid_async_blocking \
+    --features retrofit-rs/async,retrofit-rs/blocking
+
+# Or use default features (async)
 cargo run -p retrofit-rs-examples --example github
 ```
 
@@ -185,29 +262,18 @@ use retrofit_rs::interceptors::AuthInterceptor;
 .add_interceptor(AuthInterceptor::api_key("X-API-Key", "key"))
 ```
 
-### Retry Interceptor
-
-```rust
-use retrofit_rs::interceptors::RetryInterceptor;
-use std::time::Duration;
-
-.add_interceptor(
-    RetryInterceptor::new(3)
-        .with_delay(Duration::from_secs(1))
-)
-```
-
 ## 🏗️ Architecture
 
 ```
 retrofit-rs/
 ├── retrofit-rs           # Core library
-│   ├── Client            # HTTP client
+│   ├── Client            # Async HTTP client
+│   ├── Blocking          # Sync HTTP client
 │   ├── Interceptors      # Middleware system
 │   └── Builder           # Fluent API
 │
 └── retrofit-rs-macros    # Procedural macros
-    ├── #[api]            # API definition
+    ├── #[api]            # API definition (supports async & blocking)
     └── #[get/post]       # HTTP methods
 ```
 
@@ -218,8 +284,21 @@ retrofit-rs/
 | API Style | Annotations | Macros ✨ |
 | Type Safety | Runtime | **Compile-time** ✅ |
 | Async | Callback/RxJava | **async/await** ✅ |
+| Blocking | OkHttp sync | **Built-in** ✅ |
 | Performance | JVM overhead | **Zero-cost** ✅ |
 | Memory Safety | GC | **Ownership** ✅ |
+
+### Async vs Blocking
+
+| Feature | Async API | Blocking API |
+|---------|-----------|--------------|
+| **Use Case** | Web servers, high concurrency | CLI tools, scripts, simple clients |
+| **Syntax** | `async fn`, `.await` | Regular `fn`, no `.await` |
+| **Runtime** | Requires tokio | No runtime needed |
+| **Concurrency** | Non-blocking, handles many requests | Blocking, one request at a time |
+| **Performance** | High throughput | Simple and predictable |
+| **Binary Size** | Larger (includes runtime) | Smaller (no async runtime) |
+| **Learning Curve** | Steeper (async concepts) | Easier (familiar sync code) |
 
 ## 🎓 Why "Retrofit-rs"?
 

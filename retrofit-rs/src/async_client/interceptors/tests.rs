@@ -1,5 +1,5 @@
-use crate::interceptor::{Request, Response};
-use crate::interceptors::{auth::*, logging::*, retry::*};
+use crate::async_client::interceptor::{Request, Response};
+use crate::async_client::interceptors::{auth::*, logging::*};
 
 #[tokio::test]
 async fn test_logging_interceptor_levels() {
@@ -53,31 +53,6 @@ fn test_auth_interceptor_api_key() {
         }
         _ => panic!("Expected ApiKey auth type"),
     }
-}
-
-#[test]
-fn test_retry_interceptor_new() {
-    let interceptor = RetryInterceptor::new(3);
-    assert_eq!(interceptor.max_retries, 3);
-    assert!(interceptor.retry_on_timeout);
-    assert!(interceptor.retry_on_5xx);
-}
-
-#[test]
-fn test_retry_interceptor_with_delay() {
-    let interceptor = RetryInterceptor::new(3).with_delay(std::time::Duration::from_secs(2));
-
-    assert_eq!(interceptor.retry_delay, std::time::Duration::from_secs(2));
-}
-
-#[test]
-fn test_retry_interceptor_options() {
-    let interceptor = RetryInterceptor::new(3)
-        .retry_on_timeout(false)
-        .retry_on_5xx(false);
-
-    assert!(!interceptor.retry_on_timeout);
-    assert!(!interceptor.retry_on_5xx);
 }
 
 #[test]
