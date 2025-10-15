@@ -935,7 +935,7 @@ dependencies = [
 
 [[package]]
 name = "retrofit-rs"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64",
@@ -952,7 +952,7 @@ dependencies = [
 
 [[package]]
 name = "retrofit-rs-examples"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "retrofit-rs",
@@ -964,7 +964,7 @@ dependencies = [
 
 [[package]]
 name = "retrofit-rs-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",

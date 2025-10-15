@@ -1,6 +1,6 @@
 [package]
 name = "retrofit-rs"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "A type-safe, declarative HTTP client library for Rust with interceptors, inspired by Retrofit"
 license = "MIT"
@@ -18,7 +18,7 @@ thiserror = "1.0"
 async-trait = "0.1"
 urlencoding = "2.1"
 base64 = "0.21"
-retrofit-rs-macros = { path = "../retrofit-rs-macros", version = "0.1.0" }
+retrofit-rs-macros = { path = "../retrofit-rs-macros", version = "0.2.0" }
 tracing = "0.1"
 
 # Optional dependencies for retry interceptor
