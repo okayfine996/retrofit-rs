@@ -10,8 +10,8 @@ resolver = "2"
 version = "0.2.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/okayfine996/ferrite"
-homepage = "https://github.com/okayfine996/ferrite"
+repository = "https://github.com/okayfine996/retrofit-rs"
+homepage = "https://github.com/okayfine996/retrofit-rs"
 authors = ["crysmile <litesky@foxmail.com>"]
 
 # Shared dependencies across workspace
@@ -24,6 +24,7 @@ thiserror = "1.0"
 async-trait = "0.1"
 urlencoding = "2.1"
 base64 = "0.21"
+tracing = "0.1"
 syn = { version = "2.0", features = ["full", "extra-traits"] }
 quote = "1.0"
 proc-macro2 = "1.0"

@@ -1,39 +1,70 @@
-use crate::error::{Result, RetrofitError};
-use crate::interceptor::{Chain, Interceptor};
-use crate::request::RequestBuilder;
+//! Blocking (synchronous) HTTP client implementation
+//!
+//! This module provides a synchronous version of the Retrofit client that can be used
+//! without async/await. It's useful for CLI tools, scripts, or applications that don't
+//! need async capabilities.
+//!
+//! # Example
+//!
+//! ```no_run
+//! use retrofit_rs::blocking::BlockingRetrofit;
+//! use serde::Deserialize;
+//!
+//! #[derive(Deserialize)]
+//! struct User {
+//!     name: String,
+//! }
+//!
+//! fn main() -> retrofit_rs::Result<()> {
+//!     let client = BlockingRetrofit::builder()
+//!         .base_url("https://api.example.com")
+//!         .build()?;
+//!
+//!     let request = client.get("/users/1");
+//!     let user: User = client.execute(request)?;
+//!     println!("User: {}", user.name);
+//!     Ok(())
+//! }
+//! ```
+
+use crate::core::{RequestBuilder, Result, RetrofitError};
+use crate::sync_client::interceptor::{Chain, Interceptor};
+use reqwest::blocking::Client;
 use reqwest::Method;
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tracing::{debug, error, info, instrument, trace, warn};
+use tracing::{debug, info, trace, warn};
 
-/// Retrofit HTTP client
+/// Blocking Retrofit HTTP client for synchronous operations
+///
+/// This client provides a synchronous API for making HTTP requests without async/await.
+/// It uses `reqwest::blocking::Client` under the hood.
 #[derive(Clone)]
-pub struct Retrofit {
+pub struct BlockingRetrofit {
     base_url: String,
-    client: reqwest::Client,
+    client: Client,
     default_headers: HashMap<String, String>,
     interceptors: Vec<Arc<dyn Interceptor>>,
 }
 
-impl std::fmt::Debug for Retrofit {
+impl std::fmt::Debug for BlockingRetrofit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Retrofit")
+        f.debug_struct("BlockingRetrofit")
             .field("base_url", &self.base_url)
             .field("default_headers", &self.default_headers)
-            .field("interceptors_count", &self.interceptors.len())
             .finish()
     }
 }
 
-impl Retrofit {
-    /// Create a new builder
-    pub fn builder() -> RetrofitBuilder {
-        RetrofitBuilder::new()
+impl BlockingRetrofit {
+    /// Create a new blocking builder
+    pub fn builder() -> BlockingRetrofitBuilder {
+        BlockingRetrofitBuilder::new()
     }
 
-    /// Execute a request and return deserialized response
+    /// Execute a request synchronously and return deserialized response
     ///
     /// # Type Parameters
     ///
@@ -53,23 +84,23 @@ impl Retrofit {
     /// # Example
     ///
     /// ```no_run
-    /// # use retrofit_rs::*;
+    /// # use retrofit_rs::blocking::BlockingRetrofit;
     /// # use serde::Deserialize;
     /// # #[derive(Deserialize)]
     /// # struct User { name: String }
-    /// # async fn example() -> Result<()> {
-    /// let client = Retrofit::builder()
+    /// # fn example() -> retrofit_rs::Result<()> {
+    /// let client = BlockingRetrofit::builder()
     ///     .base_url("https://api.example.com")
     ///     .build()?;
     ///
     /// let request = client.get("/users/1");
-    /// let user: User = client.execute(request).await?;
+    /// let user: User = client.execute(request)?;
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn execute<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
+    pub fn execute<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
         let url = request.build_url()?;
-        let text = self.execute_with_interceptors(request).await?;
+        let text = self.execute_internal(request)?;
 
         serde_json::from_str::<T>(&text).map_err(|e| RetrofitError::JsonError {
             context: format!("deserializing response from {}", url),
@@ -77,9 +108,29 @@ impl Retrofit {
         })
     }
 
-    /// Execute request with interceptors
-    #[instrument(skip(self, request), fields(method, url))]
-    async fn execute_with_interceptors(&self, request: RequestBuilder) -> Result<String> {
+    /// Execute request synchronously and return raw response body text
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # use retrofit_rs::blocking::BlockingRetrofit;
+    /// # fn example() -> retrofit_rs::Result<()> {
+    /// let client = BlockingRetrofit::builder()
+    ///     .base_url("https://api.example.com")
+    ///     .build()?;
+    ///
+    /// let request = client.get("/health");
+    /// let response_text = client.execute_text(request)?;
+    /// println!("Response: {}", response_text);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn execute_text(&self, request: RequestBuilder) -> Result<String> {
+        self.execute_internal(request)
+    }
+
+    /// Internal method to execute HTTP request
+    fn execute_internal(&self, request: RequestBuilder) -> Result<String> {
         let url = request.build_url()?;
         let method = request.method().to_string();
 
@@ -87,7 +138,7 @@ impl Retrofit {
         info!(
             method = %method,
             url = %url,
-            "Starting HTTP request"
+            "Starting HTTP request (blocking)"
         );
         let start_time = Instant::now();
 
@@ -109,14 +160,14 @@ impl Retrofit {
         }
 
         // Build interceptor request
-        let interceptor_request = crate::interceptor::Request {
-            method,
+        let interceptor_request = crate::sync_client::interceptor::Request {
+            method: method.clone(),
             url: url.clone(),
-            headers,
+            headers: headers.clone(),
             body: request.body().map(|s| s.to_string()),
         };
 
-        // Use interceptor chain
+        // Use interceptor chain if interceptors are configured
         if !self.interceptors.is_empty() {
             debug!(
                 interceptor_count = self.interceptors.len(),
@@ -127,122 +178,100 @@ impl Retrofit {
                 interceptor_request.clone(),
                 self.client.clone(),
             );
-            let response = chain.proceed(chain.request().clone()).await.map_err(|e| {
-                let duration = start_time.elapsed();
-                error!(
-                    method = %interceptor_request.method,
-                    url = %interceptor_request.url,
-                    duration_ms = duration.as_millis(),
-                    error = %e,
-                    "HTTP request failed"
-                );
-                e
-            })?;
+
+            let interceptor_response = chain.proceed(interceptor_request)?;
 
             let duration = start_time.elapsed();
-            if response.status >= 200 && response.status < 300 {
-                info!(
-                    method = %interceptor_request.method,
-                    url = %interceptor_request.url,
-                    status = response.status,
-                    duration_ms = duration.as_millis(),
-                    body_size = response.body.len(),
-                    "HTTP request succeeded"
-                );
-                debug!(headers = ?response.headers, "Response headers");
-                Ok(response.body)
-            } else {
-                // Convert response headers to HashMap
-                let header_map: HashMap<String, String> = response
-                    .headers
-                    .iter()
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect();
 
+            // Check if response is successful
+            if interceptor_response.status < 200 || interceptor_response.status >= 300 {
                 warn!(
-                    method = %interceptor_request.method,
-                    url = %interceptor_request.url,
-                    status = response.status,
+                    method = %method,
+                    url = %url,
+                    status = interceptor_response.status,
                     duration_ms = duration.as_millis(),
                     "HTTP request returned error status"
                 );
-
-                Err(RetrofitError::http_error_with_headers(
-                    response.status,
-                    interceptor_request.method.clone(),
-                    interceptor_request.url.clone(),
-                    header_map,
-                    Some(response.body),
-                ))
-            }
-        } else {
-            debug!("Executing request without interceptors");
-            // No interceptors, execute request directly
-            let mut req = self
-                .client
-                .request(request.method().clone(), &interceptor_request.url);
-
-            for (key, value) in &interceptor_request.headers {
-                req = req.header(key, value);
-            }
-
-            if let Some(body) = &interceptor_request.body {
-                req = req.body(body.clone());
-            }
-
-            let response = req.send().await?;
-            let status = response.status();
-
-            // Extract response headers
-            let header_map: HashMap<String, String> = response
-                .headers()
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
-                .collect();
-
-            let text = response
-                .text()
-                .await
-                .map_err(|e| RetrofitError::BodyReadError {
-                    url: interceptor_request.url.clone(),
-                    message: e.to_string(),
-                })?;
-
-            let duration = start_time.elapsed();
-            if !status.is_success() {
-                warn!(
-                    method = %interceptor_request.method,
-                    url = %interceptor_request.url,
-                    status = status.as_u16(),
-                    duration_ms = duration.as_millis(),
-                    "HTTP request returned error status"
-                );
+                let header_map: HashMap<String, String> =
+                    interceptor_response.headers.into_iter().collect();
                 return Err(RetrofitError::http_error_with_headers(
-                    status.as_u16(),
-                    interceptor_request.method.clone(),
-                    interceptor_request.url.clone(),
+                    interceptor_response.status,
+                    method,
+                    url,
                     header_map,
-                    Some(text),
+                    Some(interceptor_response.body.clone()),
                 ));
             }
 
             info!(
-                method = %interceptor_request.method,
-                url = %interceptor_request.url,
+                method = %method,
+                url = %url,
+                status = interceptor_response.status,
+                duration_ms = duration.as_millis(),
+                body_size = interceptor_response.body.len(),
+                "HTTP request succeeded (with interceptors)"
+            );
+
+            return Ok(interceptor_response.body);
+        }
+
+        // No interceptors, use direct HTTP request
+        // Build request
+        let mut req = self.client.request(request.method().clone(), &url);
+
+        for (key, value) in &headers {
+            req = req.header(key, value);
+        }
+
+        if let Some(body) = request.body() {
+            req = req.body(body.to_string());
+        }
+
+        let response = req.send()?;
+        let status = response.status();
+
+        // Extract response headers
+        let header_map: HashMap<String, String> = response
+            .headers()
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("").to_string()))
+            .collect();
+
+        let text = response.text().map_err(|e| RetrofitError::BodyReadError {
+            url: url.clone(),
+            message: e.to_string(),
+        })?;
+
+        let duration = start_time.elapsed();
+
+        if !status.is_success() {
+            warn!(
+                method = %method,
+                url = %url,
                 status = status.as_u16(),
                 duration_ms = duration.as_millis(),
-                body_size = text.len(),
-                "HTTP request succeeded"
+                "HTTP request returned error status"
             );
-            debug!(headers = ?header_map, "Response headers");
-
-            Ok(text)
+            return Err(RetrofitError::http_error_with_headers(
+                status.as_u16(),
+                method,
+                url,
+                header_map,
+                Some(text),
+            ));
         }
-    }
 
-    /// Execute request and return raw response body text
-    pub async fn execute_text(&self, request: RequestBuilder) -> Result<String> {
-        self.execute_with_interceptors(request).await
+        info!(
+            method = %method,
+            url = %url,
+            status = status.as_u16(),
+            duration_ms = duration.as_millis(),
+            body_size = text.len(),
+            "HTTP request succeeded"
+        );
+        debug!(headers = ?header_map, "Response headers");
+
+        Ok(text)
     }
 
     /// Create a GET request builder
@@ -271,21 +300,42 @@ impl Retrofit {
     }
 }
 
-/// Retrofit builder
-pub struct RetrofitBuilder {
+/// Blocking Retrofit builder
+///
+/// Provides a fluent API for configuring a blocking Retrofit client.
+///
+/// # Example
+///
+/// ```no_run
+/// use retrofit_rs::blocking::BlockingRetrofit;
+/// use std::time::Duration;
+///
+/// # fn example() -> retrofit_rs::Result<()> {
+/// let client = BlockingRetrofit::builder()
+///     .base_url("https://api.example.com")
+///     .timeout(Duration::from_secs(60))
+///     .connect_timeout(Duration::from_secs(10))
+///     .add_header("User-Agent", "MyApp/1.0")
+///     .build()?;
+/// # Ok(())
+/// # }
+/// ```
+pub struct BlockingRetrofitBuilder {
     base_url: Option<String>,
     timeout: Option<Duration>,
+    connect_timeout: Option<Duration>,
     default_headers: HashMap<String, String>,
     interceptors: Vec<Arc<dyn Interceptor>>,
 }
 
-impl RetrofitBuilder {
+impl BlockingRetrofitBuilder {
     pub fn new() -> Self {
         Self {
             base_url: None,
-            timeout: Some(Duration::from_secs(30)),
-            default_headers: HashMap::new(),
             interceptors: Vec::new(),
+            timeout: Some(Duration::from_secs(30)),
+            connect_timeout: Some(Duration::from_secs(10)),
+            default_headers: HashMap::new(),
         }
     }
 
@@ -295,41 +345,57 @@ impl RetrofitBuilder {
         self
     }
 
-    /// Set timeout duration
+    /// Set timeout duration for the entire request
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self
     }
 
-    /// Add a default header
+    /// Set connection timeout
+    pub fn connect_timeout(mut self, timeout: Duration) -> Self {
+        self.connect_timeout = Some(timeout);
+        self
+    }
+
+    /// Add a default header that will be included in all requests
     pub fn add_header(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.default_headers.insert(key.into(), value.into());
         self
     }
 
-    /// Add an interceptor
-    pub fn add_interceptor<I: Interceptor + 'static>(mut self, interceptor: I) -> Self {
-        self.interceptors.push(Arc::new(interceptor));
+    /// Add an interceptor to the client
+    pub fn add_interceptor(mut self, interceptor: Arc<dyn Interceptor>) -> Self {
+        self.interceptors.push(interceptor);
         self
     }
 
-    /// Build Retrofit client
-    pub fn build(self) -> Result<Retrofit> {
+    /// Build blocking Retrofit client
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - Base URL is not set
+    /// - Failed to create the underlying HTTP client
+    pub fn build(self) -> Result<BlockingRetrofit> {
         let base_url = self
             .base_url
             .ok_or_else(|| RetrofitError::ConfigError("base_url is required".to_string()))?;
 
-        let mut client_builder = reqwest::Client::builder();
+        let mut client_builder = Client::builder();
 
         if let Some(timeout) = self.timeout {
             client_builder = client_builder.timeout(timeout);
+        }
+
+        if let Some(connect_timeout) = self.connect_timeout {
+            client_builder = client_builder.connect_timeout(connect_timeout);
         }
 
         let client = client_builder
             .build()
             .map_err(|e| RetrofitError::ConfigError(format!("Failed to create client: {}", e)))?;
 
-        Ok(Retrofit {
+        Ok(BlockingRetrofit {
             base_url,
             client,
             default_headers: self.default_headers,
@@ -338,7 +404,7 @@ impl RetrofitBuilder {
     }
 }
 
-impl Default for RetrofitBuilder {
+impl Default for BlockingRetrofitBuilder {
     fn default() -> Self {
         Self::new()
     }
@@ -350,7 +416,7 @@ mod tests {
 
     #[test]
     fn test_builder_new() {
-        let builder = RetrofitBuilder::new();
+        let builder = BlockingRetrofitBuilder::new();
         assert!(builder.base_url.is_none());
         assert!(builder.timeout.is_some());
         assert_eq!(builder.default_headers.len(), 0);
@@ -358,7 +424,7 @@ mod tests {
 
     #[test]
     fn test_builder_base_url() {
-        let builder = Retrofit::builder().base_url("https://api.example.com");
+        let builder = BlockingRetrofit::builder().base_url("https://api.example.com");
 
         assert_eq!(
             builder.base_url,
@@ -369,16 +435,24 @@ mod tests {
     #[test]
     fn test_builder_timeout() {
         let custom_timeout = Duration::from_secs(60);
-        let builder = Retrofit::builder().timeout(custom_timeout);
+        let builder = BlockingRetrofit::builder().timeout(custom_timeout);
 
         assert_eq!(builder.timeout, Some(custom_timeout));
     }
 
     #[test]
+    fn test_builder_connect_timeout() {
+        let custom_timeout = Duration::from_secs(5);
+        let builder = BlockingRetrofit::builder().connect_timeout(custom_timeout);
+
+        assert_eq!(builder.connect_timeout, Some(custom_timeout));
+    }
+
+    #[test]
     fn test_builder_add_header() {
-        let builder = Retrofit::builder()
+        let builder = BlockingRetrofit::builder()
             .add_header("Authorization", "Bearer token")
-            .add_header("User-Agent", "Retrofit/0.3.0");
+            .add_header("User-Agent", "Retrofit/0.4.0");
 
         assert_eq!(builder.default_headers.len(), 2);
         assert_eq!(
@@ -389,7 +463,7 @@ mod tests {
 
     #[test]
     fn test_builder_build_without_base_url() {
-        let result = Retrofit::builder().build();
+        let result = BlockingRetrofit::builder().build();
 
         assert!(result.is_err());
         match result.unwrap_err() {
@@ -402,7 +476,7 @@ mod tests {
 
     #[test]
     fn test_builder_build_success() {
-        let result = Retrofit::builder()
+        let result = BlockingRetrofit::builder()
             .base_url("https://api.example.com")
             .timeout(Duration::from_secs(30))
             .add_header("User-Agent", "Retrofit")
@@ -415,7 +489,7 @@ mod tests {
 
     #[test]
     fn test_client_get_request() {
-        let client = Retrofit::builder()
+        let client = BlockingRetrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -426,7 +500,7 @@ mod tests {
 
     #[test]
     fn test_client_post_request() {
-        let client = Retrofit::builder()
+        let client = BlockingRetrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -437,7 +511,7 @@ mod tests {
 
     #[test]
     fn test_client_put_request() {
-        let client = Retrofit::builder()
+        let client = BlockingRetrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -448,7 +522,7 @@ mod tests {
 
     #[test]
     fn test_client_delete_request() {
-        let client = Retrofit::builder()
+        let client = BlockingRetrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -459,7 +533,7 @@ mod tests {
 
     #[test]
     fn test_client_patch_request() {
-        let client = Retrofit::builder()
+        let client = BlockingRetrofit::builder()
             .base_url("https://api.example.com")
             .build()
             .unwrap();
@@ -470,7 +544,7 @@ mod tests {
 
     #[test]
     fn test_client_clone() {
-        let client = Retrofit::builder()
+        let client = BlockingRetrofit::builder()
             .base_url("https://api.example.com")
             .add_header("Authorization", "Bearer token")
             .build()

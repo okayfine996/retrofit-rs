@@ -1,19 +1,17 @@
 [package]
 name = "retrofit-rs-macros"
+
 version = "0.2.0"
 edition = "2021"
 description = "Procedural macros for Retrofit-rs HTTP client library"
-license = "MIT"
 readme = "../README.md"
 keywords = ["http", "macro", "procedural", "retrofit"]
 categories = ["web-programming::http-client"]
-repository = "https://github.com/okayfine996/ferrite"
-homepage = "https://github.com/okayfine996/ferrite"
 
 [lib]
 proc-macro = true
 
 [dependencies]
-syn = { version = "2.0", features = ["full"] }
-quote = "1.0"
-proc-macro2 = "1.0"
+syn = { workspace = true, features = ["full"] }
+quote = { workspace = true }
+proc-macro2 = { workspace = true }

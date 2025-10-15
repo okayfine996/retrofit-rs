@@ -1,5 +1,5 @@
-use crate::error::Result;
-use crate::interceptor::{Chain, Interceptor, Response};
+use crate::async_client::interceptor::{Chain, Interceptor, Response};
+use crate::core::Result;
 use async_trait::async_trait;
 use std::time::Instant;
 

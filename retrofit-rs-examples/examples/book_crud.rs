@@ -1,10 +1,11 @@
 //! Book CRUD Example
 //!
-//! This example demonstrates a complete CRUD application:
+//! This example demonstrates a complete CRUD application with BOTH async and sync clients:
 //! 1. A simple HTTP server providing Book CRUD APIs
-//! 2. A Retrofit client to consume these APIs
+//! 2. An async Retrofit client (using async/await)
+//! 3. A blocking/sync Retrofit client (synchronous operations)
 //!
-//! Run: cargo run -p ferrite --example book_crud
+//! Run: cargo run -p retrofit-rs-examples --example book_crud --features retrofit-rs/async,retrofit-rs/sync
 
 use retrofit_rs::{api, delete, get, post, put, Body, Path, Query};
 use serde::{Deserialize, Serialize};
@@ -329,7 +330,7 @@ async fn start_server(db: BookDb) -> Result<()> {
 }
 
 // ============================================================================
-// Retrofit API Client
+// Retrofit API Client (Async)
 // ============================================================================
 
 #[api("http://127.0.0.1:3030")]
@@ -368,10 +369,45 @@ trait BookApi {
 }
 
 // ============================================================================
-// Client Demo
+// Retrofit API Client (Blocking/Sync)
 // ============================================================================
 
-async fn run_client_demo() -> Result<()> {
+#[api("http://127.0.0.1:3030", blocking)]
+trait BookApiBlocking {
+    /// List all books
+    #[get("/books")]
+    fn list_books(&self) -> Result<BookListResponse>;
+
+    /// List books with filters
+    #[get("/books")]
+    fn list_books_filtered(
+        &self,
+        author: Query<String>,
+        available: Query<bool>,
+    ) -> Result<BookListResponse>;
+
+    /// Get a book by ID
+    #[get("/books/{id}")]
+    fn get_book(&self, id: Path<u32>) -> Result<ApiResponse<Book>>;
+
+    /// Create a new book
+    #[post("/books")]
+    fn create_book(&self, book: Body<CreateBookRequest>) -> Result<ApiResponse<Book>>;
+
+    /// Update a book
+    #[put("/books/{id}")]
+    fn update_book(
+        &self,
+        id: Path<u32>,
+        updates: Body<UpdateBookRequest>,
+    ) -> Result<ApiResponse<Book>>;
+}
+
+// ============================================================================
+// Client Demo (Async)
+// ============================================================================
+
+async fn run_async_client_demo() -> Result<()> {
     // Wait for server to start
     tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
 
@@ -491,7 +527,124 @@ async fn run_client_demo() -> Result<()> {
     }
 
     println!("\n{}", "=".repeat(70));
-    println!("✅ All CRUD operations completed successfully!");
+    println!("✅ All async CRUD operations completed successfully!");
+
+    Ok(())
+}
+
+// ============================================================================
+// Client Demo (Blocking/Sync)
+// ============================================================================
+
+fn run_blocking_client_demo() -> Result<()> {
+    // Wait for server to start
+    std::thread::sleep(std::time::Duration::from_secs(1));
+
+    println!("\n\n");
+    println!("🔄 Retrofit Book API Client Demo (Blocking/Sync Mode)");
+    println!("{}", "=".repeat(70));
+
+    let client = retrofit_rs::BlockingRetrofit::builder()
+        .base_url("http://127.0.0.1:3030")
+        .build()?;
+    let api = BookApiBlockingClient::with_client(client);
+
+    // 1. List all books
+    println!("\n1️⃣ List all books (sync):");
+    let books = api.list_books()?;
+    println!("   📚 Total books: {}", books.total);
+    for book in &books.books {
+        println!(
+            "      #{} - \"{}\" by {} ({})",
+            book.id, book.title, book.author, book.published_year
+        );
+    }
+
+    // 2. Get a specific book
+    println!("\n2️⃣ Get book by ID (id=1, sync):");
+    let response = api.get_book(Path::new(1))?;
+    if response.success {
+        if let Some(book) = response.data {
+            println!("   📖 Title: {}", book.title);
+            println!("   ✍️  Author: {}", book.author);
+            println!("   📘 ISBN: {}", book.isbn);
+            println!("   📅 Published: {}", book.published_year);
+            println!("   ✅ Available: {}", book.available);
+        }
+    }
+
+    // 3. Create a new book
+    println!("\n3️⃣ Create a new book (sync):");
+    let new_book = CreateBookRequest {
+        title: "Rust for Rustaceans".to_string(),
+        author: "Jon Gjengset".to_string(),
+        isbn: "978-1718501850".to_string(),
+        published_year: 2021,
+    };
+    let response = api.create_book(Body::new(new_book))?;
+    if response.success {
+        if let Some(book) = response.data {
+            println!("   ✅ Created book with ID: {}", book.id);
+            println!("   📖 Title: {}", book.title);
+        }
+        if let Some(msg) = response.message {
+            println!("   💬 Message: {}", msg);
+        }
+    }
+
+    // 4. List books again
+    println!("\n4️⃣ List all books (after creation, sync):");
+    let books = api.list_books()?;
+    println!("   📚 Total books: {}", books.total);
+    for book in &books.books {
+        println!("      #{} - \"{}\" by {}", book.id, book.title, book.author);
+    }
+
+    // 5. Update a book
+    println!("\n5️⃣ Update book (change title, sync):");
+    let updates = UpdateBookRequest {
+        title: Some("The Rust Programming Language (2nd Edition)".to_string()),
+        author: None,
+        isbn: None,
+        published_year: None,
+        available: None,
+    };
+    let response = api.update_book(Path::new(1), Body::new(updates))?;
+    if response.success {
+        if let Some(book) = response.data {
+            println!("   ✅ Updated book #{}", book.id);
+            println!("   📖 New title: {}", book.title);
+        }
+    }
+
+    // 6. Filter books by availability
+    println!("\n6️⃣ List available books (sync):");
+    let books = api.list_books_filtered(Query::new("".to_string()), Query::new(true))?;
+    println!("   📚 Available books: {}", books.total);
+    for book in &books.books {
+        println!("      #{} - \"{}\"", book.id, book.title);
+    }
+
+    // 7. Final list
+    println!("\n7️⃣ Final book list (sync):");
+    let books = api.list_books()?;
+    println!("   📚 Total books: {}", books.total);
+    for book in &books.books {
+        println!(
+            "      #{} - \"{}\" by {} [{}]",
+            book.id,
+            book.title,
+            book.author,
+            if book.available {
+                "Available"
+            } else {
+                "Borrowed"
+            }
+        );
+    }
+
+    println!("\n{}", "=".repeat(70));
+    println!("✅ All blocking/sync CRUD operations completed successfully!");
 
     Ok(())
 }
@@ -513,11 +666,26 @@ async fn main() -> Result<()> {
         }
     });
 
-    // Run client demo
-    if let Err(e) = run_client_demo().await {
-        eprintln!("❌ Client error: {}", e);
+    // Run async client demo
+    println!("🚀 Part 1: Async/Await API Demo");
+    println!("{}", "━".repeat(70));
+    if let Err(e) = run_async_client_demo().await {
+        eprintln!("❌ Async client error: {}", e);
         std::process::exit(1);
     }
+
+    // Run blocking client demo in a separate thread to avoid blocking the tokio runtime
+    println!("\n\n🚀 Part 2: Blocking/Sync API Demo");
+    println!("{}", "━".repeat(70));
+    let blocking_handle = std::thread::spawn(|| {
+        if let Err(e) = run_blocking_client_demo() {
+            eprintln!("❌ Blocking client error: {}", e);
+            std::process::exit(1);
+        }
+    });
+
+    // Wait for blocking demo to complete
+    blocking_handle.join().unwrap();
 
     // Keep server running for a bit to show it's still alive
     println!("\n⏳ Server will continue running for 2 seconds...");

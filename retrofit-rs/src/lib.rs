@@ -10,9 +10,9 @@
 //! - 🔄 Powerful interceptor system
 //! - 📝 Automatic serialization/deserialization
 //!
-//! ## Quick Start
+//! ## Quick Start (Async)
 //!
-//! ```rust,no_run
+//! ```rust,ignore
 //! use retrofit_rs::{api, get, Result};
 //! use serde::Deserialize;
 //!
@@ -36,18 +36,36 @@
 //! }
 //! ```
 
-mod client;
-mod error;
-pub mod interceptor;
-pub mod interceptors;
-mod request;
-pub mod types;
+// Core module with shared functionality
+pub mod core;
 
-pub use client::{Retrofit, RetrofitBuilder};
-pub use error::{Result, RetrofitError};
-pub use interceptor::{Chain, Interceptor, Request, Response};
-pub use request::RequestBuilder;
-pub use types::{Body, Header, Path, Query};
+// Async client support (enabled by "async" feature)
+#[cfg(feature = "async")]
+pub mod async_client;
+
+// Sync (blocking) client support (enabled by "sync" feature)
+#[cfg(feature = "sync")]
+pub mod sync_client;
+
+// Re-export core types (always available)
+pub use core::{Body, Header, Path, Query, RequestBuilder, Result, RetrofitError};
+
+// Re-export async client items
+#[cfg(feature = "async")]
+pub use async_client::{Chain, Interceptor, Request, Response, Retrofit, RetrofitBuilder};
+
+// Re-export sync client items
+#[cfg(feature = "sync")]
+pub use sync_client::{BlockingRetrofit, BlockingRetrofitBuilder};
+
+// Also provide under 'blocking' module for API clarity
+#[cfg(feature = "sync")]
+pub mod blocking {
+    pub use crate::sync_client::{
+        interceptor::{Chain, Interceptor, Request, Response},
+        interceptors, BlockingRetrofit, BlockingRetrofitBuilder,
+    };
+}
 
 // Re-export macros
 pub use retrofit_rs_macros::*;

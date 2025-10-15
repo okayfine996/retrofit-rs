@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, ItemTrait, LitStr};
+use syn::{parse_macro_input, ItemTrait, LitStr, Token};
 
 mod method;
 mod params;
@@ -8,10 +8,52 @@ mod params;
 use method::parse_method_attrs;
 use params::parse_param_attrs;
 
-/// `#[api(base_url)]` macro for defining API traits
+/// Parse API macro arguments: base_url and optional "blocking" keyword
+fn parse_api_args(args: TokenStream) -> syn::Result<(String, bool)> {
+    use syn::parse::{Parse, ParseStream};
+
+    struct ApiArgs {
+        base_url: LitStr,
+        is_blocking: bool,
+    }
+
+    impl Parse for ApiArgs {
+        fn parse(input: ParseStream) -> syn::Result<Self> {
+            let base_url: LitStr = input.parse()?;
+            let mut is_blocking = false;
+
+            // Check for optional comma and "blocking" keyword
+            if input.peek(Token![,]) {
+                input.parse::<Token![,]>()?;
+
+                if let Ok(ident) = input.parse::<syn::Ident>() {
+                    if ident == "blocking" {
+                        is_blocking = true;
+                    } else {
+                        return Err(syn::Error::new_spanned(
+                            ident,
+                            "Expected 'blocking' keyword after comma",
+                        ));
+                    }
+                }
+            }
+
+            Ok(ApiArgs {
+                base_url,
+                is_blocking,
+            })
+        }
+    }
+
+    let args = syn::parse::<ApiArgs>(args)?;
+    Ok((args.base_url.value(), args.is_blocking))
+}
+
+/// `#[api(base_url)]` or `#[api(base_url, blocking)]` macro for defining API traits
 ///
 /// # Example
 ///
+/// Async API (default):
 /// ```ignore
 /// use retrofit_rs::{api, get, post, Path, Query, Body, Header, Result};
 ///
@@ -38,13 +80,39 @@ use params::parse_param_attrs;
 ///     async fn get_authenticated_user(&self, authorization: Header<String>) -> Result<User>;
 /// }
 /// ```
+///
+/// Blocking API:
+/// ```ignore
+/// use retrofit_rs::{api, get, post, Path, Query, Body, Header, Result};
+///
+/// #[api("https://api.github.com", blocking)]
+/// trait GitHubApi {
+///     // Note: No 'async' keyword for blocking APIs
+///     #[get("/users/{username}")]
+///     fn get_user(&self, username: &str) -> Result<User>;
+/// }
+/// ```
 #[proc_macro_attribute]
 pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
-    let base_url_lit = parse_macro_input!(args as LitStr);
+    // Parse macro arguments
+    let args_parsed = parse_api_args(args);
+    let (base_url, is_blocking) = match args_parsed {
+        Ok((url, blocking)) => (url, blocking),
+        Err(e) => return e.to_compile_error().into(),
+    };
+
     let input = parse_macro_input!(input as ItemTrait);
 
-    let base_url = base_url_lit.value();
+    // Generate code based on blocking parameter and feature gates
+    if is_blocking {
+        generate_blocking_api(base_url, input)
+    } else {
+        generate_async_api(base_url, input)
+    }
+}
 
+/// Generate async API implementation
+fn generate_async_api(base_url: String, input: ItemTrait) -> TokenStream {
     let trait_name = &input.ident;
     let trait_vis = &input.vis;
 
@@ -74,7 +142,7 @@ pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
                 };
 
                 // Generate method implementation
-                let impl_body = generate_method_impl(&http_method, &path, &param_info);
+                let impl_body = generate_method_impl(&http_method, &path, &param_info, true);
 
                 method_impls.push(quote! {
                     async fn #method_name(#method_inputs) #method_output {
@@ -86,6 +154,7 @@ pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 
     // Generate final code
+    // Note: No feature gates here - the library modules are feature-gated instead
     let expanded = quote! {
         #[::async_trait::async_trait]
         #input
@@ -116,10 +185,83 @@ pub fn api(args: TokenStream, input: TokenStream) -> TokenStream {
     TokenStream::from(expanded)
 }
 
+/// Generate blocking (synchronous) API implementation
+fn generate_blocking_api(base_url: String, input: ItemTrait) -> TokenStream {
+    let trait_name = &input.ident;
+    let trait_vis = &input.vis;
+
+    // Generate implementation struct name
+    let impl_name = syn::Ident::new(&format!("{}Client", trait_name), trait_name.span());
+
+    // Process each method
+    let mut method_impls = Vec::new();
+
+    for item in &input.items {
+        if let syn::TraitItem::Fn(method) = item {
+            let method_name = &method.sig.ident;
+            let method_inputs = &method.sig.inputs;
+            let method_output = &method.sig.output;
+
+            // Parse method attributes (e.g., #[get], #[post], etc.)
+            let method_info = match parse_method_attrs(&method.attrs) {
+                Ok(info) => info,
+                Err(e) => return e.to_compile_error().into(),
+            };
+
+            if let Some((http_method, path)) = method_info {
+                // Parse parameters
+                let param_info = match parse_param_attrs(method_inputs) {
+                    Ok(info) => info,
+                    Err(e) => return e.to_compile_error().into(),
+                };
+
+                // Generate method implementation (blocking version)
+                let impl_body = generate_method_impl(&http_method, &path, &param_info, false);
+
+                method_impls.push(quote! {
+                    fn #method_name(#method_inputs) #method_output {
+                        #impl_body
+                    }
+                });
+            }
+        }
+    }
+
+    // Generate final code (without async_trait)
+    // Note: No feature gates here - the library modules are feature-gated instead
+    let expanded = quote! {
+        #input
+
+        #trait_vis struct #impl_name {
+            client: ::retrofit_rs::blocking::BlockingRetrofit,
+        }
+
+        impl #impl_name {
+            pub fn new() -> ::retrofit_rs::Result<Self> {
+                let client = ::retrofit_rs::blocking::BlockingRetrofit::builder()
+                    .base_url(#base_url)
+                    .build()?;
+                Ok(Self { client })
+            }
+
+            pub fn with_client(client: ::retrofit_rs::blocking::BlockingRetrofit) -> Self {
+                Self { client }
+            }
+        }
+
+        impl #trait_name for #impl_name {
+            #(#method_impls)*
+        }
+    };
+
+    TokenStream::from(expanded)
+}
+
 fn generate_method_impl(
     http_method: &str,
     path: &str,
     param_info: &params::ParamInfo,
+    is_async: bool,
 ) -> proc_macro2::TokenStream {
     let method_builder = match http_method.to_lowercase().as_str() {
         "get" => quote! { self.client.get },
@@ -177,6 +319,13 @@ fn generate_method_impl(
         });
     }
 
+    // Generate execute call with or without .await based on async mode
+    let execute_call = if is_async {
+        quote! { self.client.execute(request).await }
+    } else {
+        quote! { self.client.execute(request) }
+    };
+
     // Handle request body (Body<T> wrapper)
     if let Some(body_param) = param_info.body_param() {
         let param_name = &body_param.name;
@@ -188,7 +337,7 @@ fn generate_method_impl(
         return quote! {
             let request = #method_builder(#path)
                 #(#builder_calls)*;
-            self.client.execute(request).await
+            #execute_call
         };
     }
 
@@ -196,7 +345,7 @@ fn generate_method_impl(
     quote! {
         let request = #method_builder(#path)
             #(#builder_calls)*;
-        self.client.execute(request).await
+        #execute_call
     }
 }
 
