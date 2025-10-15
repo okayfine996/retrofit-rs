@@ -107,7 +107,6 @@ let user = api.get_user("octocat").await?;
 - [x] Interceptor chain
 - [x] Logging interceptor
 - [x] Authentication interceptor
-- [x] Retry interceptor
 
 ```rust
 trait Interceptor {
@@ -127,7 +126,6 @@ let client = Retrofit::builder()
 - [ ] Custom converter interface
 - [x] JSON converter (available)
 - [ ] XML converter
-- [ ] Protocol Buffers converter
 - [ ] Custom format converters
 
 ```rust
@@ -135,23 +133,6 @@ trait Converter {
     fn to_request_body<T: Serialize>(&self, value: &T) -> Result<String>;
     fn from_response_body<T: DeserializeOwned>(&self, body: &str) -> Result<T>;
 }
-```
-
-### Enhanced Retry Mechanism
-- [x] Automatic retry configuration
-- [ ] Retry strategies (exponential backoff, fixed delay)
-- [x] Retry conditions (network errors, specific status codes)
-- [x] Maximum retry count
-
-```rust
-let client = Retrofit::builder()
-    .add_interceptor(
-        RetryInterceptor::new(3)
-            .with_delay(Duration::from_secs(1))
-            .retry_on_timeout(true)
-            .retry_on_5xx(true)
-    )
-    .build()?;
 ```
 
 ### Caching Support
@@ -309,14 +290,6 @@ println!("Average response time: {:?}", metrics.avg_response_time());
 - WebSocket support
 - Advanced monitoring
 - Additional converters
-
-## Version Plan
-
-- **v0.1.0** - Basic features
-- **v0.2.0** - Procedural macro support
-- **v0.3.0** (current) - Interceptors and advanced features
-- **v0.4.0** - File operations and streaming
-- **v1.0.0** - Stable release
 
 ## Inspiration
 

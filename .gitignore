@@ -1,4 +1,27 @@
-/target
-.idea
-.vscode
+# Rust
+/target/
+Cargo.lock
+**/*.rs.bk
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
 .DS_Store
+
+# Coverage
+*.profraw
+*.profdata
+/coverage/
+
+# Documentation
+/target/doc/
+
+# Build artifacts
+*.pdb
+
+# Environment
+.env
+.env.local

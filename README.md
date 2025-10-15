@@ -189,7 +189,7 @@ Retrofit-rs supports flexible feature flags to control what gets compiled:
 | Feature | Default | Description |
 |---------|---------|-------------|
 | `async` | ✅ | Async HTTP client with tokio |
-| `blocking` | ❌ | Blocking (sync) HTTP client |
+| `sync` | ❌ | Blocking (sync) HTTP client |
 
 ### Examples:
 
@@ -198,10 +198,10 @@ Retrofit-rs supports flexible feature flags to control what gets compiled:
 retrofit-rs = "0.1"
 
 # Only blocking (smallest binary, no tokio)
-retrofit-rs = { version = "0.1", default-features = false, features = ["blocking"] }
+retrofit-rs = { version = "0.1", default-features = false, features = ["sync"] }
 
 # Both async and blocking
-retrofit-rs = { version = "0.1", default-features = false, features = ["async", "blocking"] }
+retrofit-rs = { version = "0.1", default-features = false, features = ["async", "sync"] }
 ```
 
 **Benefits:**
@@ -221,11 +221,6 @@ cargo run -p retrofit-rs-examples --example github --features retrofit-rs/async
 
 # Blocking Examples (requires 'blocking' feature)
 cargo run -p retrofit-rs-examples --example github_blocking --features retrofit-rs/blocking
-
-# Hybrid example (requires both features)
-cargo run -p retrofit-rs-examples --example hybrid_async_blocking \
-    --features retrofit-rs/async,retrofit-rs/blocking
-
 # Or use default features (async)
 cargo run -p retrofit-rs-examples --example github
 ```
