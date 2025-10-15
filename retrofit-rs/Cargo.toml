@@ -1,26 +1,27 @@
 [package]
 name = "retrofit-rs"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-repository.workspace = true
-homepage.workspace = true
-authors.workspace = true
+version = "0.2.0"
+edition = "2021"
+
 description = "A type-safe, declarative HTTP client library for Rust with interceptors, inspired by Retrofit"
 readme = "../README.md"
 keywords = ["http", "client", "retrofit", "api", "rest"]
 categories = ["web-programming::http-client", "asynchronous"]
 
 [dependencies]
-reqwest = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
-thiserror = { workspace = true }
-async-trait = { workspace = true }
-urlencoding = { workspace = true }
-base64 = { workspace = true }
-tracing = { workspace = true }
+
+reqwest = { version = "0.11", features = ["json"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+async-trait = "0.1"
+urlencoding = "2.1"
+base64 = "0.21"
 retrofit-rs-macros = { path = "../retrofit-rs-macros", version = "0.2.0" }
+tracing = "0.1"
+
+# Optional dependencies for retry interceptor
+tokio = { version = "1", features = ["time"], optional = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
