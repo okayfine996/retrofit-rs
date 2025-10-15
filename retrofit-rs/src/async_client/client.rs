@@ -1,6 +1,5 @@
-use crate::error::{Result, RetrofitError};
-use crate::interceptor::{Chain, Interceptor};
-use crate::request::RequestBuilder;
+use crate::async_client::interceptor::{Chain, Interceptor};
+use crate::core::{RequestBuilder, Result, RetrofitError};
 use reqwest::Method;
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
@@ -109,7 +108,7 @@ impl Retrofit {
         }
 
         // Build interceptor request
-        let interceptor_request = crate::interceptor::Request {
+        let interceptor_request = crate::async_client::interceptor::Request {
             method,
             url: url.clone(),
             headers,

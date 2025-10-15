@@ -1,4 +1,4 @@
-use crate::error::Result;
+use crate::core::Result;
 use async_trait::async_trait;
 use std::sync::Arc;
 
@@ -75,7 +75,7 @@ impl Chain {
     async fn execute_request(&self, request: Request) -> Result<Response> {
         // Reuse the client from Retrofit (avoids creating new client each time)
         let method = reqwest::Method::from_bytes(request.method.as_bytes())
-            .map_err(|e| crate::error::RetrofitError::ConfigError(e.to_string()))?;
+            .map_err(|e| crate::core::error::RetrofitError::ConfigError(e.to_string()))?;
 
         let mut req = self.client.request(method, &request.url);
 

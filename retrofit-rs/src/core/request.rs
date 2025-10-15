@@ -1,4 +1,4 @@
-use crate::error::{Result, RetrofitError};
+use crate::core::error::{Result, RetrofitError};
 use reqwest::Method;
 use serde::Serialize;
 use std::collections::HashMap;
